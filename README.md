@@ -6,16 +6,6 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 - 16 dic: Procesos y contextos educativos (63201)
 - 18 dic: Psicología del desarrollo y de la educación (63200)
 
-## Publicarla gratis en GitHub Pages (5 minutos)
-
-1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
-2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `.nojekyll`, `README.md`).
-   Pulsa **Commit changes**.
-3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
-4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
-
-No hay que crear ninguna base de datos ni cuenta en ningún sitio más.
 
 ## Cómo funciona la sincronización
 
