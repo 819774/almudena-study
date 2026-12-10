@@ -10,7 +10,7 @@ const fmt=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{maximumFractionDigi
 const ROOM_DEFAULT='almudena-7kq39';
 
 /* ================= CONTENIDO ================= */
-const D=window.DATA,PCE=window.PCE,PSI=window.PSI,SF=window.SFPG;
+const D=window.DATA,PCE=window.PCE,PSI=window.PSI,SF=window.SFPG,EX=window.EXPL||{},XT=window.EXTRA||{};
 const SUBJ={
   sfpg:{id:'sfpg',code:'63202',short:'SFPG',name:'Sociedad, familia y procesos grupales',date:'2026-12-14T09:00:00',c:'var(--ariana)',
         exam:{n:20,opts:4,pen:1/3,formula:'(aciertos − errores ÷ 3) ÷ nº preguntas × 10'}},
@@ -21,11 +21,11 @@ const SUBJ={
 };
 // tarjetas
 const CARDS={pce:[],psi:[],joel:[],ariana:[]};
-PCE.cards.forEach((c,i)=>CARDS.pce.push({id:'pce:c'+i,s:'pce',tag:c.t,f:c.f,b:c.b}));
-PSI.cards.forEach((c,i)=>CARDS.psi.push({id:'psi:c'+i,s:'psi',tag:c.t,f:c.f,b:c.b}));
-PSI.official.forEach((c,i)=>CARDS.psi.push({id:'psi:o'+i,s:'psi',tag:'Examen oficial P'+(i+1),f:c.q,b:c.a+'\n\n'+c.e}));
-SF.joel.forEach((c,i)=>CARDS.joel.push({id:'sf:j'+i,s:'sfpg',part:'joel',tag:'Joel · '+c.t,f:c.f,b:c.b}));
-SF.ariana.forEach((c,i)=>CARDS.ariana.push({id:'sf:a'+i,s:'sfpg',part:'ariana',tag:'Ariana · '+c.t,f:c.f,b:c.b}));
+PCE.cards.forEach((c,i)=>CARDS.pce.push({id:'pce:c'+i,s:'pce',tag:c.t,f:c.f,b:c.b,x:(EX.pce||[])[i]}));
+PSI.cards.forEach((c,i)=>CARDS.psi.push({id:'psi:c'+i,s:'psi',tag:c.t,f:c.f,b:c.b,x:(EX.psi||[])[i]}));
+PSI.official.forEach((c,i)=>CARDS.psi.push({id:'psi:o'+i,s:'psi',tag:'Examen oficial P'+(i+1),f:c.q,b:c.a,x:'Por qué: '+c.e+' Esta pregunta cayó en el examen oficial, así que puede repetirse con otras palabras.'}));
+SF.joel.forEach((c,i)=>CARDS.joel.push({id:'sf:j'+i,s:'sfpg',part:'joel',tag:'Joel · '+c.t,f:c.f,b:c.b,x:(EX.joel||[])[i]}));
+SF.ariana.forEach((c,i)=>CARDS.ariana.push({id:'sf:a'+i,s:'sfpg',part:'ariana',tag:'Ariana · '+c.t,f:c.f,b:c.b,x:(EX.ariana||[])[i]}));
 // tests
 const TESTS={pce:[],psi:[],joel:[],ariana:[]};
 const themes={T1:'Historia, currículum y autonomías',T2:'LOMLOE y enseñanzas',T3:'Centros y tutoría',T4:'Diversidad e inclusión',T5:'Metodologías y CDD',T6:'Evaluación'};
@@ -40,7 +40,24 @@ D.psiTests.forEach(t=>{
 ['joel','ariana'].forEach(p=>D.sfpg[p].forEach(t=>{
   TESTS[p].push({id:'sf-'+t.id,title:t.title,qs:t.qs.map((q,i)=>Object.assign({id:'sf:'+t.id+':'+(i+1),s:'sfpg',part:p},q))});
 }));
+const mk=(arr,pre,s,part)=>arr.map((q,i)=>({id:pre+':'+i,s,part,q:q[0],o:q[1],a:q[2],e:q[3]}));
+if(XT.pce) Object.keys(themes).forEach(t=>{if(XT.pce[t]) TESTS.pce.push({id:'pce-x-'+t,title:t+' · '+themes[t]+' (a fondo)',qs:mk(XT.pce[t],'pce:x:'+t,'pce')});});
+TESTS.pce.sort((a,b)=>a.title.localeCompare(b.title,'es'));
+if(XT.psi) Object.keys(XT.psi).forEach((t,k)=>TESTS.psi.push({id:'psi-x-'+k,title:t,qs:mk(XT.psi[t],'psi:x:'+k,'psi')}));
+if(XT.joel) TESTS.joel.push({id:'sf-xj',title:'Repaso de todo el temario de Joel',qs:mk(XT.joel,'sf:xj','sfpg','joel')});
+if(XT.ariana) TESTS.ariana.push({id:'sf-xa',title:'Repaso de todo el temario de Ariana',qs:mk(XT.ariana,'sf:xa','sfpg','ariana')});
 const allQ=k=>TESTS[k].flatMap(t=>t.qs);
+// Test generado a partir de las tarjetas: cada tarjeta es una pregunta y las demás respuestas hacen de distractores.
+function cardQuiz(s){
+  const cs=cardsFor(s);const nOpt=s==='psi'?3:4;
+  return shuffle(cs).map(c=>{
+    const pool=cs.filter(o=>o!==c&&o.b!==c.b);
+    const near=shuffle(pool.filter(o=>o.tag===c.tag)),far=shuffle(pool.filter(o=>o.tag!==c.tag));
+    const wrong=near.concat(far).slice(0,nOpt-1).map(o=>o.b);
+    const opts=shuffle([c.b].concat(wrong));
+    return {id:'gen:'+c.id,s:c.s,part:c.part,q:c.f,o:opts,a:opts.indexOf(c.b),e:c.x||'',gen:true};
+  });
+}
 const DEV={pce:PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d)),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d))};
 const CHEAT={pce:PCE.cheat,psi:PSI.cheat,joel:D.sfpgTips.joel,ariana:D.sfpgTips.ariana};
 
@@ -106,8 +123,13 @@ function testDone(t){const n=t.qs.filter(q=>ST.qs[q.id]).length;const ok=t.qs.fi
 
 /* ================= ROUTER ================= */
 let VIEW=null;const busy=()=>VIEW&&VIEW.busy;
-function go(h){location.hash=h}
-window.addEventListener('hashchange',()=>{if(VIEW&&VIEW.cleanup)VIEW.cleanup();VIEW=null;render()});
+function go(h){goTo(h)}
+function reroute(){if(VIEW&&VIEW.cleanup)VIEW.cleanup();VIEW=null;render()}
+window.addEventListener('hashchange',reroute);
+// Si el enlace apunta a la misma dirección en la que ya estás, el navegador no dispara hashchange: lo forzamos.
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;
+  if(a.getAttribute('href')===location.hash){e.preventDefault();reroute();}});
+function goTo(h){if(location.hash===h)reroute();else location.hash=h}
 function route(){const h=location.hash.replace(/^#\/?/,'')||'hoy';return h.split('/')}
 const NAV=[['hoy','Hoy','★'],['sfpg','SFPG','◆'],['pce','PCE','▲'],['psi','Psico','●'],['grupo','Grupo','◎'],['datos','Datos','⇅']];
 function shell(active,html){
@@ -235,11 +257,12 @@ function viewSession(){
 }
 
 /* ---- piezas reutilizables ---- */
+function fmtX(t){return esc(t).replace(/(Ejemplo( aragonés| de [a-zá-ú]+)?:|Truco:|Ojo( técnico| trampa)?:|Trampa( típica)?:|Por qué:|Regla:)/g,'<b class="k">$1</b>')}
 function cardHTML(c,flipped){
   const s=SUBJ[c.s];const col=c.part==='joel'?'var(--joel)':c.part==='ariana'?'var(--ariana)':s.c;
   return `<div class="fc ${flipped?'flip':''}" id="fc" role="button" tabindex="0" aria-label="Tarjeta. Pulsa para darle la vuelta" style="--c:${col}">
     <div class="fc-inner"><div class="face front"><span class="tag">${esc(c.tag)}</span><div class="q">${esc(c.f)}</div><span class="hint">Piensa la respuesta y toca para ver</span></div>
-    <div class="face back"><span class="tag">${esc(c.tag)}</span><div class="a">${esc(c.b).replace(/\n/g,'<br>')}</div></div></div></div>`;
+    <div class="face back"><span class="tag">${esc(c.tag)}</span><div class="a">${esc(c.b).replace(/\n/g,'<br>')}</div>${c.x?`<div class="xpl"><b>Explicado fácil</b><p>${fmtX(c.x)}</p></div>`:''}</div></div></div>`;
 }
 function bindCard(c,next){
   const fc=$('#fc');let flipped=false;
@@ -262,7 +285,7 @@ function qHTML(q,answered,examMode,sel){
     ex=`<div class="expl ${good?'ok':'ko'}" role="status"><b>${good?'¡Bien!':'Era la '+L[q.a]+'.'}</b> ${esc(q.e||'')}</div>`;}
   const tag=q.part==='joel'?'Joel':q.part==='ariana'?'Ariana':SUBJ[q.s].short;
   return `<div class="row"><span class="pill">${tag}</span>${q.real?'<span class="real">Pregunta real</span>':''}${qFailed(q)&&(answered===null||answered===undefined)?'<span class="pill" style="background:#FFC2BD">La fallaste</span>':''}</div>
-   <p class="qtext">${esc(q.q)}</p><div class="opts">${opts}</div>${ex}`;
+   ${q.gen?'<p class="small muted" style="margin:12px 0 -8px">¿Qué opción explica bien esto?</p>':''}<p class="qtext">${esc(q.q)}</p><div class="opts">${opts}</div>${ex}`;
 }
 function bindOpts(cb){
   document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>cb(+b.dataset.k));
@@ -306,8 +329,11 @@ function tabCards(s){
 function tabTests(s){
   const groups=s==='sfpg'?(ST.sfpgMode==='junto'?['joel','ariana']:[ST.sfpgMode]):[s];
   const fails=questionsFor(s).filter(qFailed);
-  let html=`<div class="tiles"><button class="tile feature" data-special="fails" ${fails.length?'':'disabled'}><span class="t">Mis fallos</span><span class="n">${fails.length} preguntas que fallaste la última vez</span></button>
-    <button class="tile feature" data-special="mix"><span class="t">Mezcla aleatoria</span><span class="n">15 preguntas de todos los temas, con corrección al momento</span></button></div>`;
+  const allqs=groups.flatMap(g=>TESTS[g].flatMap(t=>t.qs));const done=allqs.filter(q=>ST.qs[q.id]).length;const okk=allqs.filter(q=>ST.qs[q.id]&&ST.qs[q.id].last===1).length;
+  let html=`<div class="box" style="margin-bottom:18px"><h3>Llevas ${done} de ${allqs.length} preguntas hechas</h3><p class="muted" style="margin-top:0">${okk} bien a la primera o tras repasarlas. Si haces todos los tests de esta página, has pasado por todo el temario.</p><div class="bar" style="--c:${SUBJ[s].c}"><i style="width:${allqs.length?done/allqs.length*100:0}%"></i></div></div>
+  <div class="tiles"><button class="tile feature" data-special="fails" ${fails.length?'':'disabled'}><span class="t">Mis fallos</span><span class="n">${fails.length} preguntas que fallaste la última vez</span></button>
+    <button class="tile feature" data-special="mix"><span class="t">Mezcla aleatoria</span><span class="n">15 preguntas de todos los temas, con corrección al momento</span></button>
+    <button class="tile feature" data-special="cards"><span class="t">Test de todas las tarjetas</span><span class="n">${cardsFor(s).length} preguntas: cada tarjeta convertida en pregunta de opciones</span></button></div>`;
   groups.forEach(g=>{
     const label=g==='joel'?'Parte de Joel · psicología social':g==='ariana'?'Parte de Ariana · sociología (temario de Nacho)':'Tests por tema';
     html+=`<div class="sec"><h2>${label}</h2></div><div class="tiles">${TESTS[g].map(t=>{const d=testDone(t);
@@ -348,6 +374,7 @@ function bindTab(s,tab){
     document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{const g=['pce','psi','joel','ariana'].map(k=>TESTS[k].find(t=>t.id===b.dataset.test)).find(Boolean);runQuiz(s,g.title,g.qs)});
     document.querySelectorAll('[data-special]').forEach(b=>b.onclick=()=>{
       if(b.dataset.special==='fails') runQuiz(s,'Mis fallos',shuffle(questionsFor(s).filter(qFailed)));
+      else if(b.dataset.special==='cards') runQuiz(s,'Test de todas las tarjetas',cardQuiz(s));
       else runQuiz(s,'Mezcla aleatoria',shuffle(questionsFor(s)).slice(0,15));});
   }
   if(tab==='desarrollo') document.querySelectorAll('[data-dev]').forEach(b=>b.onclick=()=>runDev(s,DEV[s].find(d=>d.id===b.dataset.dev)));
@@ -359,7 +386,7 @@ function runCards(s,list){
   if(!list.length) return toast('No hay tarjetas pendientes. ¡Bien!');
   let i=0;VIEW={busy:true};const queue=list.slice();
   const draw=()=>{
-    if(i>=queue.length){VIEW.busy=false;toast('Tarjetas terminadas');go(`#/${s}/tarjetas`);render();return}
+    if(i>=queue.length){VIEW.busy=false;toast('Tarjetas terminadas');go(`#/${s}/tarjetas`);return}
     const c=queue[i];
     mount(shell(s,`<div class="stage"><div class="progress-top"><a href="#/${s}/tarjetas" class="btn">Salir</a><div style="flex:1"><div class="bar w" style="--c:#000"><i style="width:${i/queue.length*100}%"></i></div></div><b>${i+1}/${queue.length}</b></div>${cardHTML(c,false)}<div id="gr"></div></div>`));
     bindCard(c,()=>{const st=ST.cards[c.id];if(st&&st.i===0&&queue.length<60)queue.push(c);i++;draw()});
@@ -394,7 +421,7 @@ function runExam(s){
     VIEW.key=e=>{const k='abcd'.indexOf(e.key.toLowerCase());if(k>=0&&k<q.o.length){sel[i]=k;if(i<qs.length-1)i++;draw()}};
     $('#prev').onclick=()=>{i--;draw()};$('#next').onclick=()=>{i++;draw()};$('#blank').onclick=()=>{sel[i]=null;if(i<qs.length-1)i++;draw()};
     document.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{i=+b.dataset.j;draw()});
-    $('#quit').onclick=()=>{if(confirm('¿Abandonar el simulacro? No se guardará la nota.')){VIEW.busy=false;go(`#/${s}/examen`);render()}};
+    $('#quit').onclick=()=>{if(confirm('¿Abandonar el simulacro? No se guardará la nota.')){VIEW.busy=false;go(`#/${s}/examen`)}};
     $('#finish').onclick=finish;
   };
   const tick=setInterval(()=>{const el=$('#clock');if(el){const sec=Math.floor((Date.now()-t0)/1000);el.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}},1000);
@@ -441,7 +468,7 @@ function runDev(s,d){
     $('#after').scrollIntoView({behavior:'smooth'});
     $('#savedev').onclick=()=>{const n=document.querySelectorAll('.check input:checked').length;const score=n/d.check.length;
       ST.dev[d.id]={txt:ta.value,score,t:Date.now(),u:Date.now()};addXP(15);save();VIEW.busy=false;
-      toast(`Guardado: ${Math.round(score*100)}% cubierto`);go(`#/${s}/desarrollo`);render();};
+      toast(`Guardado: ${Math.round(score*100)}% cubierto`);go(`#/${s}/desarrollo`);};
   };
 }
 

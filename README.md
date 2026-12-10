@@ -6,6 +6,16 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 - 16 dic: Procesos y contextos educativos (63201)
 - 18 dic: Psicología del desarrollo y de la educación (63200)
 
+## Publicarla gratis en GitHub Pages (5 minutos)
+
+1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
+2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `.nojekyll`, `README.md`).
+   Pulsa **Commit changes**.
+3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
+4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
+
+No hay que crear ninguna base de datos ni cuenta en ningún sitio más.
 
 ## Cómo funciona la sincronización
 
@@ -36,4 +46,9 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 Sacado de los documentos de estudio: *Gran Premio PCE*, *Guía visual completa de Psicología del Desarrollo (T0–T7)*,
 *Simulacros SFPG Parte 1 y 2* y *Manual de Sociología de Ariana*.
-Los tests de PCE se han redactado a partir del manual porque no traía preguntas tipo test; su formato exacto (opciones y penalización) no viene en los apuntes.
+Los tests extra («a fondo», por tema y de repaso de Joel y Ariana) y las explicaciones de las tarjetas se han redactado a partir de estos mismos documentos. Los tests de PCE se han redactado a partir del manual porque no traía preguntas tipo test; su formato exacto (opciones y penalización) no viene en los apuntes.
+
+## Si ya la tenías subida
+
+Para actualizarla, sube otra vez todos los archivos al repositorio (Add file → Upload files) y acepta reemplazarlos.
+Tu progreso no se pierde: está en el navegador y en la sala.
