@@ -58,7 +58,9 @@ function cardQuiz(s){
     return {id:'gen:'+c.id,s:c.s,part:c.part,q:c.f,o:opts,a:opts.indexOf(c.b),e:c.x||'',gen:true};
   });
 }
-const DEV={pce:PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d)),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d))};
+const BANK=window.PCEBANK||{tests:{},devProf:[],cases:[],hot:[]};
+TESTS.pcebank=Object.keys(BANK.tests).map((t,k)=>({id:'bank-'+k,title:t,qs:BANK.tests[t].map((q,i)=>({id:'bank:'+k+':'+i,s:'pce',q:q[0],o:q[1],a:q[2],e:q[3],note:q[4],bank:true}))}));
+const DEV={pce:BANK.devProf.map(d=>Object.assign({s:'pce',kind:'dev'},d)).concat(PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d))),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d))};
 const CHEAT={pce:PCE.cheat,psi:PSI.cheat,joel:D.sfpgTips.joel,ariana:D.sfpgTips.ariana};
 
 /* ================= ESTADO ================= */
@@ -107,6 +109,7 @@ function cardsFor(s,part){
 }
 function questionsFor(s,part){
   if(s==='sfpg'){const m=part||ST.sfpgMode;return m==='joel'?allQ('joel'):m==='ariana'?allQ('ariana'):allQ('joel').concat(allQ('ariana'))}
+  if(s==='pce') return allQ('pce').concat(allQ('pcebank'));
   return allQ(s);
 }
 function recordQ(q,ok){const r=ST.qs[q.id]||{r:0,w:0};ok?r.r++:r.w++;r.last=ok?1:0;r.t=Date.now();r.u=Date.now();ST.qs[q.id]=r;addXP(ok?3:1);}
@@ -282,9 +285,9 @@ function qHTML(q,answered,examMode,sel){
     return `<button class="opt ${cls}" data-k="${k}" ${answered!==null&&answered!==undefined&&!examMode?'disabled':''}><span class="L">${L[k]}</span><span>${esc(o)}</span></button>`;}).join('');
   let ex='';
   if(answered!==null&&answered!==undefined&&!examMode){const good=answered===q.a;
-    ex=`<div class="expl ${good?'ok':'ko'}" role="status"><b>${good?'¡Bien!':'Era la '+L[q.a]+'.'}</b> ${esc(q.e||'')}</div>`;}
+    ex=`<div class="expl ${good?'ok':'ko'}" role="status"><b>${good?'¡Bien!':'Era la '+L[q.a]+'.'}</b> ${esc(q.e||'')}${q.note?`<p class="small" style="margin:8px 0 0"><b class="k">Ojo</b> ${esc(q.note)}</p>`:''}</div>`;}
   const tag=q.part==='joel'?'Joel':q.part==='ariana'?'Ariana':SUBJ[q.s].short;
-  return `<div class="row"><span class="pill">${tag}</span>${q.real?'<span class="real">Pregunta real</span>':''}${qFailed(q)&&(answered===null||answered===undefined)?'<span class="pill" style="background:#FFC2BD">La fallaste</span>':''}</div>
+  return `<div class="row"><span class="pill">${tag}</span>${q.real?'<span class="real">Pregunta real</span>':''}${q.bank?'<span class="real">Exámenes anteriores</span>':''}${qFailed(q)&&(answered===null||answered===undefined)?'<span class="pill" style="background:#FFC2BD">La fallaste</span>':''}</div>
    ${q.gen?'<p class="small muted" style="margin:12px 0 -8px">¿Qué opción explica bien esto?</p>':''}<p class="qtext">${esc(q.q)}</p><div class="opts">${opts}</div>${ex}`;
 }
 function bindOpts(cb){
@@ -296,7 +299,7 @@ document.addEventListener('keydown',e=>{if(VIEW&&VIEW.key&&!/INPUT|TEXTAREA|SELE
 /* ================= ASIGNATURA ================= */
 function viewSubject(s,tab){
   const S=SUBJ[s];const d=daysLeft(s);
-  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(DEV[s]?[['desarrollo',s==='psi'?'Casos prácticos':'Desarrollo']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
+  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='psi'?'Casos prácticos':'Desarrollo']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
   if(!tabs.find(t=>t[0]===tab)) tab='tarjetas';
   const partSel=s==='sfpg'?`<div class="chips" role="group" aria-label="Parte" style="margin-top:14px">${[['joel','Parte de Joel'],['ariana','Parte de Ariana'],['junto','Las dos juntas']].map(([k,l])=>`<button class="chip" data-mode="${k}" aria-pressed="${ST.sfpgMode===k}">${l}</button>`).join('')}</div>`:'';
   const col=s==='sfpg'?(ST.sfpgMode==='joel'?'var(--joel)':ST.sfpgMode==='ariana'?'var(--ariana)':S.c):S.c;
@@ -307,6 +310,9 @@ function viewSubject(s,tab){
   if(tab==='desarrollo') body=tabDev(s);
   if(tab==='examen') body=tabExam(s);
   if(tab==='chuleta') body=tabCheat(s);
+  if(tab==='posibles') body=tabPosibles();
+  if(tab==='casos') body=tabCasos();
+  if(tab==='esquemas') body=tabEsquemas(s);
   mount(shell(s,`<header class="subhead" style="--c:${col}"><h1>${esc(S.name)}</h1>
    <div class="meta"><span class="pill ink">${d<0?'Examen hecho':d===0?'Examen hoy':d===1?'Examen mañana, 9:00':`Examen en ${d} días`}</span><span class="pill">${new Date(S.date).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span><span class="pill">Dominio ${mastery(s)}%</span></div>
    <p style="margin:12px 0 0;max-width:60ch">${examInfo}</p>${partSel}</header>
@@ -364,6 +370,65 @@ function tabCheat(s){
   }
   return `<div class="box"><h3>Léela justo antes de entrar</h3><ul class="list">${CHEAT[s].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
+/* ---- Posibles preguntas (PCE) ---- */
+function tabPosibles(){
+  const L='abcd';
+  const done=allQ('pcebank').filter(q=>ST.qs[q.id]).length,total=allQ('pcebank').length;
+  return `<div class="grid2"><div class="box"><h3>Cómo es el examen</h3><p style="margin-top:0">${esc(BANK.info)}</p>
+    <div class="row"><button class="btn dark" id="bankall">Test de 20 al azar</button><span class="small muted">${done} de ${total} hechas</span></div></div>
+   <div class="box"><h3>Lo que dijo en clase que entra</h3><ul class="list small">${BANK.hot.map(h=>`<li>${esc(h)}</li>`).join('')}</ul></div></div>
+   <div class="sec"><h2>Preguntas largas que dijo el profesor</h2><span class="small muted">Eliges una en el examen</span></div>
+   <div class="tiles">${BANK.devProf.map(d=>{const st=ST.dev[d.id];return `<button class="tile" data-devp="${d.id}"><span class="pill" style="align-self:flex-start">${esc(d.tag)}</span><span class="t">${esc(d.title)}</span><span class="n">${st?`Última vez: ${Math.round(st.score*100)}% cubierto`:'Escribir y comparar con el modelo'}</span></button>`}).join('')}</div>
+   <div class="sec"><h2>Preguntas tipo test por tema</h2><span class="small muted">Pulsa para practicar o abre la lista para ver las respuestas</span></div>
+   <div class="stack">${TESTS.pcebank.map(t=>{const d=testDone(t);return `<div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t.title)}</h3><span class="small">${t.qs.length} preguntas · ${d.ok} bien</span></div>
+     <div class="bar" style="--c:var(--pce);margin:10px 0 12px"><i style="width:${d.ok/d.total*100}%"></i></div>
+     <div class="row"><button class="btn dark" data-bank="${t.id}">Practicar como test</button></div>
+     <details class="ans"><summary>Ver preguntas con respuestas explicadas</summary><ol class="qa">${t.qs.map(q=>`<li><p class="qq">${esc(q.q)}</p><p class="aa"><b>${L[q.a]}) ${esc(q.o[q.a])}</b></p><p class="ee">${esc(q.e)}${q.note?` <b class="k">Ojo</b> ${esc(q.note)}`:''}</p></li>`).join('')}</ol></details></div>`}).join('')}</div>`;
+}
+/* ---- Casos prácticos resueltos (PCE) ---- */
+function tabCasos(){
+  return `<p class="lead" style="margin:0 0 18px">Casos como los del examen, resueltos paso a paso. Piensa tu respuesta antes de abrir la solución.</p>
+  <div class="stack">${BANK.cases.map((c,i)=>`<article class="box case"><div class="row">${c.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>
+    <h3 style="margin:10px 0 6px">${i+1}. ${esc(c.title)}</h3><p style="margin:0 0 8px">${esc(c.sit)}</p><p class="prompt" style="margin:0">${esc(c.ask)}</p>
+    <details class="ans"><summary>Ver solución explicada</summary>
+      <div class="sol"><b class="k">Respuesta</b><p>${esc(c.ans)}</p></div>
+      <b>Por qué, paso a paso</b><ol class="steps">${c.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+      <p class="tip"><b>Cómo escribirlo en el examen:</b> ${esc(c.write)}</p>${c.warn?`<p class="tip warn"><b>Ojo:</b> ${esc(c.warn)}</p>`:''}
+    </details></article>`).join('')}</div>`;
+}
+/* ---- Esquemas ---- */
+const TONE={old:'#BDBDBD',cons:'#FFE600',ucd:'#7CC6FF',psoe:'#FF6B6B',pp:'#4D8BFF'};
+function wrapLines(t){return esc(t).replace(/\n/g,'<br>')}
+function diagram(e,s){
+  const d=e.d,c=SUBJ[s].c;
+  if(e.k==='timeline') return `<div class="dg-tl">${d.map(([y,t,x,k])=>`<div class="tl-row"><div class="tl-y">${esc(y)}</div><div class="tl-dot" style="background:${TONE[k]||c}"></div><div class="tl-card" style="border-left-color:${TONE[k]||c}"><b>${esc(t)}</b><span>${esc(x)}</span></div></div>`).join('')}</div>
+    <div class="legend"><span><i style="background:${TONE.old}"></i>Antes de 1978</span><span><i style="background:${TONE.ucd}"></i>UCD</span><span><i style="background:${TONE.psoe}"></i>PSOE</span><span><i style="background:${TONE.pp}"></i>PP</span></div>`;
+  if(e.k==='steps'||e.k==='cycle') return `<div class="dg-steps ${e.k}">${d.map(([t,x],i)=>`<div class="st"><b>${esc(t)}</b><span>${esc(x)}</span></div>${i<d.length-1?'<div class="arr" aria-hidden="true">→</div>':''}`).join('')}${e.k==='cycle'?'<div class="loop" aria-hidden="true">↺ y vuelta a empezar</div>':''}</div>`;
+  if(e.k==='pyramid') return `<div class="dg-pyr">${d.map(([t,x],i)=>`<div class="lv" style="width:${46+i*(54/Math.max(1,d.length-1))}%;background:color-mix(in srgb, ${c} ${100-i*12}%, #fff)"><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('')}</div>`;
+  if(e.k==='funnel') return `<div class="dg-pyr funnel">${d.map(([t,x],i)=>`<div class="lv" style="width:${100-i*22}%;background:color-mix(in srgb, ${c} ${60+i*20}%, #fff)"><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('')}</div>`;
+  if(e.k==='cols') return `<div class="dg-cols" style="--n:${Math.min(d.length,4)}">${d.map(([t,x])=>`<div class="col"><b style="background:${c}">${esc(t)}</b><span>${wrapLines(x)}</span></div>`).join('')}</div>`;
+  if(e.k==='matrix') return `<div class="dg-mx"><div></div>${d.x.map(h=>`<div class="hx">${esc(h)}</div>`).join('')}
+    ${[0,1].map(r=>`<div class="hy">${esc(d.y[r])}</div>${[0,1].map(k=>{const [t,x,tone]=d.cells[r*2+k];return `<div class="cell ${tone}"><b>${esc(t)}</b><span>${esc(x)}</span>${tone==='best'?'<em>la mejor</em>':tone==='worst'?'<em>la peor</em>':''}</div>`}).join('')}`).join('')}</div>`;
+  if(e.k==='tree') return `<div class="dg-tree"><div class="root"><b>${esc(d.root[0])}</b>${d.root[1]?`<span>${esc(d.root[1])}</span>`:''}</div><div class="kids" style="--n:${d.kids.length}">${d.kids.map(([t,x,g])=>`<div class="kid"><div class="kh" style="background:${c}"><b>${esc(t)}</b>${x?`<span>${esc(x)}</span>`:''}</div><ul>${g.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
+  if(e.k==='circles') return `<div class="dg-circ"><div class="c3"><span class="lbl">${esc(d[2][0])}</span><div class="c2" style="background:color-mix(in srgb, ${c} 45%, #fff)"><span class="lbl">${esc(d[1][0])}</span><div class="c1" style="background:${c}"><span class="lbl">${esc(d[0][0])}</span></div></div></div>
+    <ul class="list small">${d.map(([t,x])=>`<li><b>${esc(t)}:</b> ${esc(x)}</li>`).join('')}</ul></div>`;
+  if(e.k==='curve') return `<svg class="dg-svg" viewBox="0 0 640 300" role="img" aria-label="Curva de búsqueda de sensaciones y de autorregulación según la edad">
+    <rect x="1" y="1" width="638" height="298" rx="14" fill="#fff" stroke="#000" stroke-width="3"/>
+    <line x1="60" y1="250" x2="610" y2="250" stroke="#000" stroke-width="2.5"/><line x1="60" y1="250" x2="60" y2="30" stroke="#000" stroke-width="2.5"/>
+    ${[10,13,16,19,22,25].map((a,i)=>`<text x="${80+i*100}" y="275" font-size="16" font-family="Atkinson Hyperlegible" text-anchor="middle">${a} años</text>`).join('')}
+    <rect x="${80+300}" y="30" width="${230}" height="220" fill="#FFE600" opacity=".35"/><text x="495" y="52" font-size="15" font-weight="700" text-anchor="middle" font-family="Atkinson Hyperlegible">hueco de riesgo</text>
+    <path d="M80 220 C 200 210, 260 120, 360 60 S 520 110, 600 150" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M80 235 C 220 225, 360 190, 460 120 S 560 75, 600 72" fill="none" stroke="#000" stroke-width="7" stroke-dasharray="14 10" stroke-linecap="round"/>
+    <text x="300" y="58" font-size="18" font-weight="700" font-family="Atkinson Hyperlegible" fill="#000">Acelerador: sensaciones (pico ~19)</text>
+    <text x="395" y="185" font-size="18" font-weight="700" font-family="Atkinson Hyperlegible">Freno: autorregulación (23-25)</text></svg>`;
+  return '';
+}
+function tabEsquemas(s){
+  const list=ESQ[s];
+  return `<p class="lead" style="margin:0 0 14px">Los esquemas clave del temario, dibujados para verlos de un vistazo. Debajo de cada uno tienes la explicación y un truco para memorizarlo.</p>
+   <div class="chips esq-index" style="margin-bottom:20px">${list.map((e,i)=>`<button class="chip" data-jump="esq-${i}">${esc(e.t)}</button>`).join('')}</div>
+   <div class="stack">${list.map((e,i)=>`<section class="box esq" id="esq-${i}"><h3>${esc(e.t)}</h3>${diagram(e,s)}<p class="xp">${esc(e.x)}</p>${e.tr?`<p class="tip"><b class="k">Truco</b> ${esc(e.tr)}</p>`:''}</section>`).join('')}</div>`;
+}
 function bindTab(s,tab){
   if(tab==='tarjetas'){
     const go1=$('#cardsgo');if(go1)go1.onclick=()=>runCards(s,shuffle(cardsFor(s).filter(cardDue)).slice(0,20));
@@ -379,6 +444,12 @@ function bindTab(s,tab){
   }
   if(tab==='desarrollo') document.querySelectorAll('[data-dev]').forEach(b=>b.onclick=()=>runDev(s,DEV[s].find(d=>d.id===b.dataset.dev)));
   if(tab==='examen') $('#exgo').onclick=()=>runExam(s);
+  if(tab==='posibles'){
+    document.querySelectorAll('[data-bank]').forEach(b=>b.onclick=()=>{const t=TESTS.pcebank.find(x=>x.id===b.dataset.bank);runQuiz(s,t.title,shuffle(t.qs),'posibles')});
+    const all=$('#bankall');if(all)all.onclick=()=>runQuiz(s,'Banco de exámenes: 20 al azar',shuffle(allQ('pcebank')).slice(0,20),'posibles');
+    document.querySelectorAll('[data-devp]').forEach(b=>b.onclick=()=>runDev(s,DEV.pce.find(d=>d.id===b.dataset.devp),'posibles'));
+  }
+  if(tab==='esquemas') document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{const el=document.getElementById(b.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 }
 
 /* ---- Tarjetas en bucle ---- */
@@ -393,14 +464,14 @@ function runCards(s,list){
   };draw();
 }
 /* ---- Test con corrección inmediata ---- */
-function runQuiz(s,title,qs){
+function runQuiz(s,title,qs,back){back=back||'tests';
   if(!qs.length) return toast('No hay preguntas aquí');
   let i=0,ans=null,ok=0;VIEW={busy:true};
   const draw=()=>{
     if(i>=qs.length){VIEW.busy=false;addXP(5);save();
-      mount(shell(s,`<div class="stage"><div class="box result"><p class="bignum">${ok}/${qs.length}</p><h2>${esc(title)}</h2><p class="lead" style="margin:10px auto">Las que has fallado quedan en "Mis fallos" para repasarlas otro día.</p><div class="row" style="justify-content:center;margin-top:18px"><a class="btn dark" href="#/${s}/tests">Volver a tests</a></div></div></div>`));return}
+      mount(shell(s,`<div class="stage"><div class="box result"><p class="bignum">${ok}/${qs.length}</p><h2>${esc(title)}</h2><p class="lead" style="margin:10px auto">Las que has fallado quedan en "Mis fallos" para repasarlas otro día.</p><div class="row" style="justify-content:center;margin-top:18px"><a class="btn dark" href="#/${s}/${back}">Volver</a></div></div></div>`));return}
     const q=qs[i];
-    mount(shell(s,`<div class="stage"><div class="progress-top"><a href="#/${s}/tests" class="btn">Salir</a><div style="flex:1"><div class="bar w" style="--c:#000"><i style="width:${i/qs.length*100}%"></i></div></div><b>${i+1}/${qs.length}</b></div>
+    mount(shell(s,`<div class="stage"><div class="progress-top"><a href="#/${s}/${back}" class="btn">Salir</a><div style="flex:1"><div class="bar w" style="--c:#000"><i style="width:${i/qs.length*100}%"></i></div></div><b>${i+1}/${qs.length}</b></div>
       <div class="qcard" style="border-top:12px solid ${q.part==='joel'?'var(--joel)':q.part==='ariana'?'var(--ariana)':SUBJ[s].c}"><p class="small muted" style="margin:0 0 6px">${esc(title)}</p>${qHTML(q,ans)}</div>
       ${ans!==null?`<div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn dark" id="nx">${i+1<qs.length?'Siguiente':'Ver resultado'}</button></div>`:''}</div>`));
     if(ans===null) bindOpts(k=>{ans=k;const good=k===q.a;if(good)ok++;recordQ(q,good);save();draw()});
@@ -447,10 +518,10 @@ function runExam(s){
   draw();
 }
 /* ---- Desarrollo / casos ---- */
-function runDev(s,d){
+function runDev(s,d,back){back=back||'desarrollo';
   VIEW={busy:true};const prev=ST.dev[d.id];
   const words=txt=>{const m=txt.match(/[A-ZÁÉÍÓÚÑ][\wáéíóúñü-]+(?: y [A-ZÁÉÍÓÚÑ][\wáéíóúñü-]+)?|\b(?:19|20)\d\d\b|\bart\. ?\d+|\b\d+\/\d{4}\b/g)||[];return [...new Set(m.filter(w=>!/^(Defino|Relaciono|Prescriptivo|Propuesta|Reflexión|Primero|Técnicas|Evaluación|Crítica|Mejora|Datos|Pregunta|Apertura|Cierre|Antes|Durante|Final|Regulación|Rendimiento|Diagnóstico|Mostrar|Grupos|Sesión|Obstáculos|Aplicación|Actividad|Arts|Composición|Ciclo|Artículos|Problemas|Técnica|Riesgos|Comparación|Concepto|Pruebas|Hetero|Evidencia|Cuándo|Lo|La|El|Los|Las|Mis|Es|No|Con|Sin|Si|Yo|Tú|En|Un|Una|Y)$/.test(w)))]};
-  mount(shell(s,`<div class="stage" style="max-width:900px"><div class="progress-top"><a href="#/${s}/desarrollo" class="btn">Salir</a><button class="btn y" id="pomo2">Pomodoro</button></div>
+  mount(shell(s,`<div class="stage" style="max-width:900px"><div class="progress-top"><a href="#/${s}/${back}" class="btn">Salir</a><button class="btn y" id="pomo2">Pomodoro</button></div>
    <div class="box" style="border-top:12px solid ${SUBJ[s].c}"><h2>${esc(d.title)}</h2><p class="prompt" style="margin-top:14px">${esc(d.q)}</p></div>
    <div class="box" style="margin-top:20px"><h3>1. Escribe lo que recuerdes</h3><p class="small muted" style="margin-top:0">Sin mirar nada. Vale con un esquema: lo que cuenta es sacarlo de la memoria.</p>
    <label class="sr" for="ans">Tu respuesta</label><textarea id="ans" placeholder="Empieza por definir con autor y normativa…">${esc(prev&&prev.txt||'')}</textarea>
@@ -468,7 +539,7 @@ function runDev(s,d){
     $('#after').scrollIntoView({behavior:'smooth'});
     $('#savedev').onclick=()=>{const n=document.querySelectorAll('.check input:checked').length;const score=n/d.check.length;
       ST.dev[d.id]={txt:ta.value,score,t:Date.now(),u:Date.now()};addXP(15);save();VIEW.busy=false;
-      toast(`Guardado: ${Math.round(score*100)}% cubierto`);go(`#/${s}/desarrollo`);};
+      toast(`Guardado: ${Math.round(score*100)}% cubierto`);go(`#/${s}/${back}`);};
   };
 }
 

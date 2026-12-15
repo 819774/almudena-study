@@ -10,7 +10,7 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
 2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `.nojekyll`, `README.md`).
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `.nojekyll`, `README.md`).
    Pulsa **Commit changes**.
 3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
 4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
