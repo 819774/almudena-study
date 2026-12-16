@@ -10,7 +10,7 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
 2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `.nojekyll`, `README.md`).
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `.nojekyll`, `README.md`).
    Pulsa **Commit changes**.
 3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
 4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
@@ -23,7 +23,9 @@ No hay que crear ninguna base de datos ni cuenta en ningún sitio más.
   Los datos se guardan allí como mensajes "retenidos", así que no hace falta montar nada.
 - Todos los que usen el mismo **código de sala** (por defecto `almudena-7kq39`) se ven en la pestaña **Grupo**:
   quién está conectado ahora, desde qué dispositivo e IP, el historial de conexiones y una clasificación.
-- Con el **mismo nombre** en varios dispositivos (móvil, portátil…), el progreso se comparte y se mezcla.
+- Cada vez que se abre la app pregunta **¿Eres X?**. Contestar no borra nada: si es otra persona, el progreso anterior se guarda aparte en ese navegador.
+- Si escribes un nombre que ya existe en la sala desde otro dispositivo, pregunta si eres tú. Si dices que sí, se junta el progreso; si no, te pide añadir apellido o inicial para no mezclar a dos personas.
+- La app no sube nada hasta haber recibido lo que ya hay en la sala, así un dispositivo nuevo no puede pisar el progreso guardado. Al volver a la pestaña, vuelve a pedir el progreso (también hay un botón en Datos).
 - Puedes compartir un enlace que abra directamente una sala: `https://…/almudena-study/?sala=mi-sala`.
 - Los servidores públicos no garantizan guardar los datos para siempre: usa **Datos → Exportar JSON** de vez en cuando como copia.
   Si algún día la sincronización falla, la app sigue funcionando con lo guardado en el navegador.

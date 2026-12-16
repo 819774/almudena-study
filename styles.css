@@ -371,3 +371,64 @@ details.ans[open] summary::before{content:"− "}
   .esq-index .chip{white-space:nowrap;flex:none}
   .dg-steps .st{min-width:0}
 }
+
+/* ===== ¿Quién eres? ===== */
+.who .btn.big{width:100%;justify-content:center;font-size:1.1rem;padding:14px 18px}
+.who details.other{margin-top:14px;border-top:2.5px dashed #000;padding-top:12px}
+.who details.other summary{cursor:pointer;font-weight:700}
+.modal .box{max-height:calc(100vh - 32px);overflow:auto}
+
+/* ===== Prácticas de Juan Ramón ===== */
+.jr-hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;background:var(--psi);border:var(--b);border-radius:var(--r-big);box-shadow:var(--shadow);padding:22px;position:relative;overflow:hidden}
+.jr-hero::after{content:"";position:absolute;right:-40px;bottom:-40px;width:180px;height:180px;border-radius:50%;background:var(--yellow);border:3px solid #000;z-index:0}
+.jr-hero>*{position:relative;z-index:1}
+.jr-hero h2{font-size:clamp(1.5rem,3.2vw,2.2rem);margin:8px 0 8px;line-height:1.05}
+.jr-hero p{margin:0 0 12px;max-width:60ch}
+.jr-prog{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.jr-prog .bar{flex:1 1 160px;background:#fff}
+.jr-top{display:flex;flex-direction:column;gap:10px;align-self:center}
+.jr-pick{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid #000;border-radius:var(--r-mid);padding:10px 12px;text-decoration:none;color:#000;box-shadow:4px 4px 0 #000;transition:transform .12s}
+.jr-pick:hover,.jr-pick:focus-visible{transform:translate(-2px,-2px)}
+.jr-pick small{display:block;color:#444;font-size:.8rem;margin-top:2px}
+.chance{--p:50;flex:none;width:66px;height:66px;border-radius:50%;display:grid;place-content:center;text-align:center;border:3px solid #000;background:conic-gradient(var(--cc) calc(var(--p)*1%),#fff 0);position:relative}
+.chance::before{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff;border:2px solid #000}
+.chance b,.chance small{position:relative;line-height:1}
+.chance b{font-family:var(--display,inherit);font-size:1.05rem;font-weight:900}
+.chance small{font-size:.58rem;margin-top:2px}
+.jr-pick .chance{width:54px;height:54px}
+.chance.hot{--cc:#FF2E63}.chance.warm{--cc:#FFB800}.chance.cool{--cc:#8FD3FF}
+.jr-filters{display:flex;flex-direction:column;gap:10px;margin:14px 0 18px;padding:14px;border:2.5px dashed #000;border-radius:var(--r-mid);background:#fff}
+.jr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:18px;align-items:start}
+.jr{background:#fff;border:var(--b);border-radius:var(--r-big);box-shadow:var(--shadow);padding:18px 20px;scroll-margin-top:16px;border-top:12px solid var(--psi)}
+.jr.done{border-top-color:#5BD32F;background:#F4FFEF}
+.jr-head{display:flex;gap:14px;align-items:center}
+.jr-meta{flex:1;min-width:0}
+.jr .doodle{flex:none}
+.src{display:inline-block;background:var(--yellow);border:2px solid #000;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:700}
+.jr h3{margin:14px 0 6px;font-size:1.2rem;line-height:1.2}
+.jr-q{margin:0 0 10px;color:#222}
+.jr-sol{margin-top:10px;border:2.5px solid #000;border-radius:var(--r-mid);background:#FFF5FA}
+.jr-sol summary{cursor:pointer;font-weight:800;padding:10px 14px;background:var(--psi);border-radius:calc(var(--r-mid) - 3px)}
+.jr-sol[open] summary{border-bottom:2.5px solid #000;border-radius:calc(var(--r-mid) - 3px) calc(var(--r-mid) - 3px) 0 0}
+.jr-sol>*:not(summary){margin-left:14px;margin-right:14px}
+.jr-sol>*:last-child{margin-bottom:14px}
+.jr-ans{white-space:pre-wrap;margin-top:12px;line-height:1.55}
+.jr-sol h4{margin:14px 0 4px}
+.jr-esq{margin-top:12px;overflow-x:auto}
+.jr-actions{margin-top:12px;gap:8px}
+.jr-write textarea{width:100%;font:inherit;border:2.5px solid #000;border-radius:10px;padding:10px}
+@media (max-width:820px){
+  .jr-hero{grid-template-columns:minmax(0,1fr);padding:18px}
+  .jr-hero::after{width:120px;height:120px;right:-30px;top:-30px;bottom:auto}
+  .jr{padding:14px}
+  .jr-head .doodle{display:none}
+}
+.jr-pick .chance{width:58px;height:58px}
+.jr-pick .chance::before{inset:6px}
+.jr-pick .chance b{font-size:.88rem}
+.chance b{letter-spacing:-.03em}
+
+.jr-sol h4{margin:14px 14px 4px}
+.jr-sol .jr-from{margin:12px 14px 14px}
+.jr-ans b.lab{background:var(--yellow);padding:0 4px;border-radius:4px}
+.modal.lock{background:var(--yellow)}

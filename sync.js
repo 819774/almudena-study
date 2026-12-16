@@ -10,7 +10,7 @@ const BROKERS=[
 const MQTT_CDN=['https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js','https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'];
 const PREFIX='almstudy/v1/';
 
-const S={client:null,status:'off',broker:'',room:'',me:null,presence:{},hist:{},board:{},feed:[],listeners:new Set(),onProgress:null,ip:'',city:'',started:Date.now()};
+const S={progReady:false,getPayload:null,client:null,status:'off',broker:'',room:'',me:null,presence:{},hist:{},board:{},feed:[],listeners:new Set(),onProgress:null,ip:'',city:'',started:Date.now()};
 const emit=()=>S.listeners.forEach(f=>{try{f(S)}catch(e){console.error(e)}});
 
 function loadScript(srcs){
@@ -57,7 +57,7 @@ async function detectIP(){
 }
 
 /* ---- Conexión ---- */
-let hb=null,brokerIdx=0,pubTimer=null,pendingProgress=null,curDevice=null;
+let hb=null,brokerIdx=0,pubTimer=null,pendingProgress=false,curDevice=null,readyT=null;
 function topic(t){return PREFIX+S.room+'/'+t}
 function pub(t,obj,retain=true){
   if(!S.client||!S.client.connected) return;
@@ -65,7 +65,7 @@ function pub(t,obj,retain=true){
   S.client.publish(topic(t),payload,{qos:0,retain});
 }
 function presencePayload(){
-  return {id:S.me.deviceId,name:S.me.name,device:S.me.alias||curDevice.auto,auto:curDevice.auto,screen:curDevice.screen,
+  return {id:S.me.deviceId,uid:S.me.uid,name:S.me.name,device:S.me.alias||curDevice.auto,auto:curDevice.auto,screen:curDevice.screen,
     ip:S.ip,city:S.city,since:S.started,ts:Date.now(),where:S.me.where||'Inicio'};
 }
 function myHistoryEntry(){
@@ -99,14 +99,19 @@ function open(){
   const failTimer=setTimeout(()=>{if(!opened){brokerIdx++;open();}},10000);
   c.on('connect',()=>{
     opened=true;clearTimeout(failTimer);S.status='on';S.error='';emit();
-    c.subscribe([topic('presence/+'),topic('hist/+'),topic('board/+'),topic('ev'),topic('prog/'+keyOf(S.me.name))],{qos:0});
+    S.progReady=false;
+    c.subscribe([topic('presence/+'),topic('hist/+'),topic('board/+'),topic('ev'),topic('prog/'+uidOf())],{qos:0},()=>{
+      // Los mensajes guardados llegan justo después de suscribirse: esperamos un poco antes de subir nada,
+      // para no pisar con datos vacíos el progreso que ya hay en la sala.
+      clearTimeout(readyT);readyT=setTimeout(markReady,2500);
+      S.boardAt=Date.now()+1500;
+    });
     pub('presence/'+S.me.deviceId,presencePayload());
     // historial: esperamos un momento a recibir el nuestro (retained) antes de escribir
     setTimeout(()=>{if(!myHist) myHist=[];pushHistory();},2500);
     pub('ev',{type:'join',name:S.me.name,device:S.me.alias||curDevice.auto,ts:Date.now()},false);
     clearInterval(hb);
     hb=setInterval(()=>{pub('presence/'+S.me.deviceId,presencePayload());pushHistory();},30000);
-    if(pendingProgress){const p=pendingProgress;pendingProgress=null;publishProgress(p.state,p.board);}
   });
   c.on('reconnect',()=>{S.status='try';emit();});
   c.on('close',()=>{if(S.status==='on'){S.status='try';emit();}});
@@ -119,27 +124,46 @@ function open(){
     else if(kind==='hist'){ if(data){S.hist[id]=data.items||[]; if(id===S.me.deviceId&&!myHist){myHist=data.items||[];pushHistory();}} }
     else if(kind==='board'){ if(data) S.board[id]=data; }
     else if(kind==='ev'){ if(data){S.feed.unshift(data);S.feed=S.feed.slice(0,50);} }
-    else if(kind==='prog'){ if(data&&S.onProgress) S.onProgress(data); }
+    else if(kind==='prog'){ if(data&&S.onProgress) S.onProgress(data); clearTimeout(readyT);readyT=setTimeout(markReady,300); }
     emit();
   });
 }
 function keyOf(name){return (name||'anon').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'anon'}
-function publishProgress(state,board){
-  if(!S.client||!S.client.connected){pendingProgress={state,board};return;}
+function uidOf(){return S.me.uid||keyOf(S.me.name)}
+function markReady(){S.progReady=true;emit();if(pendingProgress){pendingProgress=false;publishProgress();}}
+// Sube el progreso. Siempre se lee el estado más reciente (ya mezclado con lo que haya en la sala).
+function publishProgress(){
+  if(!S.client||!S.client.connected||!S.progReady){pendingProgress=true;return;}
   clearTimeout(pubTimer);
   pubTimer=setTimeout(()=>{
-    pub('prog/'+keyOf(S.me.name),state);
-    pub('board/'+keyOf(S.me.name),board);
+    if(!S.getPayload||!S.progReady){pendingProgress=true;return;}
+    const pl=S.getPayload();if(!pl){pendingProgress=true;return;}
+    const [state,board]=pl;
+    pub('prog/'+uidOf(),state);
+    pub('board/'+uidOf(),board);
   },1500);
 }
+// Vuelve a pedir a la sala el progreso guardado (sin borrar nada local) y anuncia que estás aquí.
+function refresh(){
+  if(!S.client||!S.client.connected) return false;
+  S.progReady=false;
+  const t=topic('prog/'+uidOf());
+  S.client.unsubscribe(t,()=>S.client.subscribe(t,{qos:0},()=>{clearTimeout(readyT);readyT=setTimeout(markReady,2500);}));
+  pub('presence/'+S.me.deviceId,presencePayload());
+  return true;
+}
+// Espera a que lleguen los datos guardados de la sala (clasificación incluida) o a que pase el tiempo.
+function whenSettled(ms){return new Promise(res=>{const t0=Date.now();const f=()=>{
+  if((S.status==='on'&&S.boardAt&&Date.now()>S.boardAt)||Date.now()-t0>ms) return res(S.status==='on');
+  if(S.status==='off'&&S.error&&Date.now()-t0>400) return res(false);setTimeout(f,200)};f();});}
 function setWhere(w){if(!S.me||!curDevice)return;S.me.where=w;pub('presence/'+S.me.deviceId,presencePayload());}
 function event(ev){pub('ev',Object.assign({name:S.me&&S.me.name,ts:Date.now()},ev),false);}
 function reconnect(me,room){
   if(S.client&&S.client.connected){pub('presence/'+S.me.deviceId,null);}
-  S.presence={};S.hist={};S.board={};S.feed=[];myHist=null;
+  S.presence={};S.hist={};S.board={};S.feed=[];myHist=null;S.progReady=false;S.boardAt=0;
   connect(me,room);
 }
-window.SYNC={state:S,connect,reconnect,publishProgress,setWhere,event,keyOf,detectDevice,
+window.SYNC={state:S,connect,reconnect,publishProgress,refresh,whenSettled,setWhere,event,keyOf,detectDevice,
   subscribe(f){S.listeners.add(f);return()=>S.listeners.delete(f)},
   online(){const now=Date.now();return Object.values(S.presence).filter(p=>now-p.ts<95000)}};
 })();

@@ -44,6 +44,8 @@ const mk=(arr,pre,s,part)=>arr.map((q,i)=>({id:pre+':'+i,s,part,q:q[0],o:q[1],a:
 if(XT.pce) Object.keys(themes).forEach(t=>{if(XT.pce[t]) TESTS.pce.push({id:'pce-x-'+t,title:t+' · '+themes[t]+' (a fondo)',qs:mk(XT.pce[t],'pce:x:'+t,'pce')});});
 TESTS.pce.sort((a,b)=>a.title.localeCompare(b.title,'es'));
 if(XT.psi) Object.keys(XT.psi).forEach((t,k)=>TESTS.psi.push({id:'psi-x-'+k,title:t,qs:mk(XT.psi[t],'psi:x:'+k,'psi')}));
+const JR=window.JR||null;
+if(JR) TESTS.psi.push({id:'psi-jr',title:'Prácticas de Juan Ramón (test)',qs:JR.test.map((q,i)=>({id:'psi:jr:'+i,s:'psi',q:q[0],o:q[1],a:q[2],e:q[3],src:q[4]}))});
 if(XT.joel) TESTS.joel.push({id:'sf-xj',title:'Repaso de todo el temario de Joel',qs:mk(XT.joel,'sf:xj','sfpg','joel')});
 if(XT.ariana) TESTS.ariana.push({id:'sf-xa',title:'Repaso de todo el temario de Ariana',qs:mk(XT.ariana,'sf:xa','sfpg','ariana')});
 const allQ=k=>TESTS[k].flatMap(t=>t.qs);
@@ -68,23 +70,26 @@ const KEY='almstudy:v1';
 function blank(){return {v:1,user:null,room:ROOM_DEFAULT,cards:{},qs:{},dev:{},exams:[],xp:0,days:{},sfpgMode:'junto',pomo:25,u:Date.now()}}
 let ST;
 try{ST=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){ST=blank()}
+if(ST.user&&!ST.user.uid) ST.user.uid=SYNC.keyOf(ST.user.name); // perfiles antiguos: mismo identificador que antes
 let saveT=null;
 function save(){
   ST.u=Date.now();
   try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}
-  clearTimeout(saveT);saveT=setTimeout(()=>{if(ST.user) SYNC.publishProgress(progressPayload(),boardPayload());},800);
+  clearTimeout(saveT);saveT=setTimeout(()=>{if(ST.user) SYNC.publishProgress();},800);
 }
 function progressPayload(){return {cards:ST.cards,qs:ST.qs,dev:ST.dev,exams:ST.exams.slice(-60),xp:ST.xp,days:ST.days,u:ST.u}}
-function boardPayload(){return {name:ST.user.name,xp:ST.xp,streak:streak(),m:{sfpg:mastery('sfpg'),pce:mastery('pce'),psi:mastery('psi')},ts:Date.now()}}
+function boardPayload(){return {uid:ST.user.uid,dev:ST.user.alias||'',name:ST.user.name,xp:ST.xp,streak:streak(),m:{sfpg:mastery('sfpg'),pce:mastery('pce'),psi:mastery('psi')},ts:Date.now()}}
 function mergeMap(a,b){const o=Object.assign({},a);for(const k in b){if(!o[k]||(b[k].u||0)>(o[k].u||0))o[k]=b[k]}return o}
 function mergeRemote(r){
-  if(!r||typeof r!=='object')return;
+  if(!r||typeof r!=='object'||PROBING)return;
   const before=JSON.stringify([ST.cards,ST.qs,ST.dev,ST.xp]);
   ST.cards=mergeMap(ST.cards,r.cards||{});ST.qs=mergeMap(ST.qs,r.qs||{});ST.dev=mergeMap(ST.dev,r.dev||{});
   const seen=new Set(ST.exams.map(e=>e.t));(r.exams||[]).forEach(e=>{if(!seen.has(e.t))ST.exams.push(e)});ST.exams.sort((a,b)=>a.t-b.t);
   ST.xp=Math.max(ST.xp||0,r.xp||0);
   for(const d in (r.days||{})) ST.days[d]=Math.max(ST.days[d]||0,r.days[d]);
-  if(JSON.stringify([ST.cards,ST.qs,ST.dev,ST.xp])!==before){try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){};if(!busy()) render();}
+  if(JSON.stringify([ST.cards,ST.qs,ST.dev,ST.xp])!==before){try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){};
+    // Solo repintamos la portada (sin mover el scroll); en el resto de pantallas no interrumpimos.
+    const [r0]=route();if(!busy()&&r0==='hoy'&&!document.querySelector('.modal')){const y=window.scrollY;render();window.scrollTo(0,y)}}
 }
 function addXP(n){ST.xp=(ST.xp||0)+n;ST.days[today()]=(ST.days[today()]||0)+n;}
 function streak(){let n=0;let d=new Date();if(!ST.days[today()])d=new Date(Date.now()-DAY);
@@ -148,7 +153,8 @@ function shell(active,html){
    <nav class="mobile-nav" aria-label="Principal">${mobileItems}</nav></div>`;
 }
 function render(){
-  if(!ST.user){renderWelcome();return}
+  if(!unlocked()){renderLock();return}
+  if(!ST.user||!sessionOK()){renderWelcome();return}
   const [r,a,b]=route();
   SYNC.setWhere(({hoy:'Inicio',grupo:'Grupo',datos:'Datos'})[r]||(SUBJ[r]?SUBJ[r].short:r));
   if(r==='hoy') return viewHoy();
@@ -160,19 +166,75 @@ function render(){
 }
 function mount(html){document.getElementById('root').innerHTML=html;window.scrollTo(0,0)}
 
-/* ================= BIENVENIDA ================= */
-async function renderWelcome(){
-  const dev=await SYNC.detectDevice();
-  document.getElementById('root').innerHTML=`<div class="modal" role="dialog" aria-labelledby="wt"><form class="box" id="wf">
-  <h2 id="wt">Hola. ¿Quién va a estudiar?</h2>
-  <p class="muted">Tu nombre identifica tu progreso. Si lo pones igual en el móvil y en el portátil, se sincroniza solo.</p>
-  <label class="field"><span>Tu nombre</span><input name="name" value="Almudena" required maxlength="30" autocomplete="name"></label>
-  <label class="field"><span>Nombre de este dispositivo</span><input name="alias" value="${esc(dev.auto)}" maxlength="40"></label>
-  <p class="small muted">Lo detectamos automáticamente; cámbialo si quieres que salga otro nombre en el registro de conexiones.</p>
-  <button class="btn dark" type="submit">Empezar</button></form></div>`;
+/* ================= BIENVENIDA / ¿QUIÉN ERES? ================= */
+// Se pregunta cada vez que se abre la app (no al recargar la misma pestaña). Nunca borra datos.
+const SKEY='alm:who';let PROBING=false;
+function sessionOK(){try{return sessionStorage.getItem(SKEY)===(ST.user&&ST.user.uid)}catch(e){return true}}
+function markSession(){try{sessionStorage.setItem(SKEY,ST.user.uid)}catch(e){}}
+const newUid=()=>'u'+Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const PSTASH='almstudy:p:';
+// Guarda el progreso del perfil actual aparte y carga el del otro perfil (si existe). No se pierde nada.
+function switchProfile(user){
+  const old=ST.user;
+  if(old&&old.uid&&old.uid!==user.uid){
+    try{localStorage.setItem(PSTASH+old.uid,JSON.stringify(ST))}catch(e){}
+    let prev=null;try{prev=JSON.parse(localStorage.getItem(PSTASH+user.uid)||'null')}catch(e){}
+    const keep={room:ST.room,pomo:ST.pomo,sfpgMode:ST.sfpgMode};
+    ST=Object.assign(blank(),prev||{},keep);
+  }
+  ST.user=user;
+}
+function sameName(name,uid){const k=SYNC.keyOf(name);return Object.entries(SYNC.state.board).filter(([id,b])=>id!==uid&&SYNC.keyOf(b.name)===k).map(([id,b])=>Object.assign({id},b))}
+async function renderWelcome(msg,prefill){
+  const dev=await SYNC.detectDevice();const u=ST.user;
+  const root=document.getElementById('root');
+  root.innerHTML=`<div class="modal" role="dialog" aria-labelledby="wt"><form class="box who" id="wf">
+  <h2 id="wt">${u?`¿Eres ${esc(u.name)}?`:'Hola. ¿Quién va a estudiar?'}</h2>
+  ${u?`<p class="muted" style="margin-top:0">Lo preguntamos cada vez que entras para no mezclar el progreso de dos personas. Tus datos de este dispositivo se quedan tal cual.</p>
+   <button class="btn dark big" type="button" id="same">Sí, soy ${esc(u.name)}</button>
+   <p class="small muted" style="text-align:center;margin:10px 0 2px">en ${esc(u.alias||dev.auto)}</p>
+   <details class="other"${msg?' open':''}><summary>No, soy otra persona o quiero cambiar el dispositivo</summary>`:`<p class="muted">Tu nombre identifica tu progreso en la sala. Si lo pones igual en el móvil y en el portátil, se sincroniza solo.</p>`}
+  <label class="field"><span>Tu nombre</span><input name="name" value="${esc(prefill||(u?u.name:''))}" placeholder="Almudena" required maxlength="30" autocomplete="name"></label>
+  <label class="field"><span>Nombre de este dispositivo</span><input name="alias" value="${esc(u&&u.alias?u.alias:dev.auto)}" maxlength="40"></label>
+  <p class="small muted">Detectado: ${esc(dev.auto)}. Cámbialo si quieres que salga otro nombre en el registro de conexiones.</p>
+  ${msg?`<p class="tip warn" role="alert">${msg}</p>`:''}
+  <button class="btn ${u?'':'dark'}" type="submit">${u?'Entrar con estos datos':'Empezar'}</button>${u?'</details>':''}</form></div>`;
+  const same=$('#same');
+  if(same) same.onclick=()=>{same.disabled=true;markSession();ST.user.alias=ST.user.alias||dev.auto;save();
+    if(!SYNC.state.me) startSync(); else SYNC.refresh();toast('Pidiendo tu progreso a la sala…');render();};
   $('#wf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
-    ST.user={name:f.get('name').trim()||'Almudena',alias:f.get('alias').trim(),deviceId:Math.random().toString(36).slice(2,10)};
-    save();startSync();render();};
+    chooseIdentity((f.get('name')||'').trim()||'Almudena',(f.get('alias')||'').trim()||dev.auto)};
+}
+async function chooseIdentity(name,alias){
+  const old=ST.user;const sameAsBefore=old&&SYNC.keyOf(old.name)===SYNC.keyOf(name);
+  const uid=sameAsBefore?old.uid:newUid();
+  document.getElementById('root').innerHTML=`<div class="modal"><div class="box who"><h2>Comprobando la sala…</h2><p class="muted">Miramos si ya hay alguien con el nombre «${esc(name)}» en otro dispositivo.</p></div></div>`;
+  // Nos conectamos (o reconectamos) para ver quién hay en la sala antes de subir nada.
+  PROBING=true;
+  const probe={name,alias,uid,deviceId:(old&&old.deviceId)||Math.random().toString(36).slice(2,10)};
+  if(SYNC.state.me) SYNC.reconnect(Object.assign({},probe),ST.room); else {SYNC.state.onProgress=r=>mergeRemote(r);SYNC.state.getPayload=()=>PROBING||!ST.user?null:[progressPayload(),boardPayload()];SYNC.subscribe(onSync);SYNC.connect(Object.assign({},probe),ST.room);}
+  const online=await SYNC.whenSettled(6000);
+  const dup=online?sameName(name,uid):[];
+  if(!dup.length) return finishIdentity(probe);
+  const d=dup.sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  document.getElementById('root').innerHTML=`<div class="modal" role="dialog" aria-labelledby="dt"><div class="box who">
+   <h2 id="dt">Ya hay un «${esc(d.name)}» en la sala</h2>
+   <p>Última actividad ${d.ts?ago(d.ts):'hace un tiempo'}${d.dev?` desde <b>${esc(d.dev)}</b>`:''}, con ${d.xp||0} puntos. ¿Eres tú en otro dispositivo?</p>
+   <div class="stack" style="gap:10px"><button class="btn dark big" id="me">Sí, soy yo: juntar mi progreso</button>
+   <button class="btn big" id="notme">No, soy otra persona</button></div>
+   <p class="small muted">Si juntas, se suman las tarjetas y tests de los dos dispositivos; no se borra nada.</p></div></div>`;
+  $('#me').onclick=()=>finishIdentity(Object.assign(probe,{uid:d.id}),true);
+  $('#notme').onclick=()=>{PROBING=false;renderWelcome(`El nombre «${esc(name)}» ya lo usa otra persona. Añade tu apellido o una inicial, por ejemplo «${esc(name)} ${esc((alias||'X')[0].toUpperCase())}.».`,name+' ');};
+}
+function finishIdentity(user,merge){
+  const old=ST.user;PROBING=false;
+  // Si el nombre es el mismo que tenía este dispositivo, lo local es suyo y se mezcla con la sala.
+  // Si es otra persona, lo de antes se guarda aparte (no se borra) y se carga lo suyo.
+  if(!old||SYNC.keyOf(old.name)===SYNC.keyOf(user.name)) ST.user=user;
+  else switchProfile(user);
+  markSession();save();
+  SYNC.reconnect(Object.assign({},ST.user),ST.room);
+  toast(merge?'Progreso unido':'Hola, '+ST.user.name);render();
 }
 
 /* ================= HOY ================= */
@@ -287,7 +349,7 @@ function qHTML(q,answered,examMode,sel){
   if(answered!==null&&answered!==undefined&&!examMode){const good=answered===q.a;
     ex=`<div class="expl ${good?'ok':'ko'}" role="status"><b>${good?'¡Bien!':'Era la '+L[q.a]+'.'}</b> ${esc(q.e||'')}${q.note?`<p class="small" style="margin:8px 0 0"><b class="k">Ojo</b> ${esc(q.note)}</p>`:''}</div>`;}
   const tag=q.part==='joel'?'Joel':q.part==='ariana'?'Ariana':SUBJ[q.s].short;
-  return `<div class="row"><span class="pill">${tag}</span>${q.real?'<span class="real">Pregunta real</span>':''}${q.bank?'<span class="real">Exámenes anteriores</span>':''}${qFailed(q)&&(answered===null||answered===undefined)?'<span class="pill" style="background:#FFC2BD">La fallaste</span>':''}</div>
+  return `<div class="row"><span class="pill">${tag}</span>${q.real?'<span class="real">Pregunta real</span>':''}${q.bank?'<span class="real">Exámenes anteriores</span>':''}${q.src?`<span class="real">De la ${q.src==='Extra'?'Individual extra':q.src}</span>`:''}${qFailed(q)&&(answered===null||answered===undefined)?'<span class="pill" style="background:#FFC2BD">La fallaste</span>':''}</div>
    ${q.gen?'<p class="small muted" style="margin:12px 0 -8px">¿Qué opción explica bien esto?</p>':''}<p class="qtext">${esc(q.q)}</p><div class="opts">${opts}</div>${ex}`;
 }
 function bindOpts(cb){
@@ -299,7 +361,7 @@ document.addEventListener('keydown',e=>{if(VIEW&&VIEW.key&&!/INPUT|TEXTAREA|SELE
 /* ================= ASIGNATURA ================= */
 function viewSubject(s,tab){
   const S=SUBJ[s];const d=daysLeft(s);
-  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='psi'?'Casos prácticos':'Desarrollo']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
+  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='psi'?'Casos prácticos':'Desarrollo']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
   if(!tabs.find(t=>t[0]===tab)) tab='tarjetas';
   const partSel=s==='sfpg'?`<div class="chips" role="group" aria-label="Parte" style="margin-top:14px">${[['joel','Parte de Joel'],['ariana','Parte de Ariana'],['junto','Las dos juntas']].map(([k,l])=>`<button class="chip" data-mode="${k}" aria-pressed="${ST.sfpgMode===k}">${l}</button>`).join('')}</div>`:'';
   const col=s==='sfpg'?(ST.sfpgMode==='joel'?'var(--joel)':ST.sfpgMode==='ariana'?'var(--ariana)':S.c):S.c;
@@ -313,6 +375,7 @@ function viewSubject(s,tab){
   if(tab==='posibles') body=tabPosibles();
   if(tab==='casos') body=tabCasos();
   if(tab==='esquemas') body=tabEsquemas(s);
+  if(tab==='practicas') body=tabJR(s);
   mount(shell(s,`<header class="subhead" style="--c:${col}"><h1>${esc(S.name)}</h1>
    <div class="meta"><span class="pill ink">${d<0?'Examen hecho':d===0?'Examen hoy':d===1?'Examen mañana, 9:00':`Examen en ${d} días`}</span><span class="pill">${new Date(S.date).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span><span class="pill">Dominio ${mastery(s)}%</span></div>
    <p style="margin:12px 0 0;max-width:60ch">${examInfo}</p>${partSel}</header>
@@ -449,7 +512,77 @@ function bindTab(s,tab){
     const all=$('#bankall');if(all)all.onclick=()=>runQuiz(s,'Banco de exámenes: 20 al azar',shuffle(allQ('pcebank')).slice(0,20),'posibles');
     document.querySelectorAll('[data-devp]').forEach(b=>b.onclick=()=>runDev(s,DEV.pce.find(d=>d.id===b.dataset.devp),'posibles'));
   }
+  if(tab==='practicas') bindJR(s);
   if(tab==='esquemas') document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{const el=document.getElementById(b.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
+}
+
+/* ---- Prácticas de Juan Ramón ---- */
+const JRCAT={tutoria:['Tutorías con familias','bubble'],aula:['Situaciones de aula','board'],diseno:['Diseñar clases','pencil'],teoria:['Teoría corta','bulb']};
+function doodle(k,size){size=size||46;const st='stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+  const g={bubble:`<path d="M6 10h26a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H18l-8 7v-7H6a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z" fill="#FF4FA0" ${st}/><path d="M22 18h18a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-2v6l-7-6h-9" fill="#FFE600" ${st}/><circle cx="11" cy="20" r="1.6"/><circle cx="17" cy="20" r="1.6"/><circle cx="23" cy="20" r="1.6"/>`,
+   board:`<rect x="4" y="6" width="40" height="26" rx="3" fill="#5BD32F" ${st}/><path d="M10 14h14M10 21h22M10 26h8" ${st}/><path d="M16 32l-5 10M32 32l5 10" ${st}/><circle cx="38" cy="12" r="0" />`,
+   pencil:`<path d="M10 38l4-12 20-20 8 8-20 20z" fill="#FFE600" ${st}/><path d="M30 10l8 8" ${st}/><path d="M10 38l12-4" ${st}/><path d="M6 44h36" ${st}/>`,
+   bulb:`<path d="M24 4a13 13 0 0 0-8 23c2 2 3 4 3 7h10c0-3 1-5 3-7a13 13 0 0 0-8-23z" fill="#FFE600" ${st}/><path d="M19 38h10M20 43h8" ${st}/><path d="M24 14v8M20 18h8" ${st}/>`,
+   star:`<path d="M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z" fill="#FFE600" ${st}/>`};
+  return `<svg class="doodle" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">${g[k]||''}</svg>`}
+const jrSrcs=it=>it.src.flatMap(x=>x.split(' · '));
+const jrDone=it=>ST.dev['jr:'+it.id]&&ST.dev['jr:'+it.id].score===1;
+// Pone en negrita los rótulos en mayúsculas del principio de línea (PREPARACIÓN →, PROFESORA:, EN EL MOMENTO…)
+function fmtAns(t){return esc(t).split('\n').map(l=>l.replace(/^((?:[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 ()'.,/-]*?){1}(?:[A-ZÁÉÍÓÚÑ]{2,}[A-ZÁÉÍÓÚÑ0-9 ()'.,/-]*))(:|\s→|$)/,'<b class="lab">$1</b>$2')).join('\n')}
+function chanceCls(c){return c>=70?'hot':c>=45?'warm':'cool'}
+function tabJR(s){
+  const its=JR.items.slice().sort((a,b)=>b.ch-a.ch);const done=its.filter(jrDone).length;
+  const top=its.slice(0,3);
+  const srcs=['P1','P2','P3','P4','P5','P6','P7','Individual','Extra'];
+  const card=it=>{const cat=JRCAT[it.cat];const fr=jrSrcs(it);const ok=jrDone(it);
+    return `<article class="jr ${ok?'done':''}" id="jr-${it.id}" data-cat="${it.cat}" data-src="${fr.join(' ')}">
+     <div class="jr-head"><div class="chance ${chanceCls(it.ch)}" style="--p:${it.ch}" title="Probabilidad estimada"><b>${it.ch}%</b></div>
+      <div class="jr-meta"><div class="row" style="gap:6px">${fr.map(x=>`<span class="src">De ${x==='Individual'?'la Individual':x==='Extra'?'la Individual extra':'la '+x}</span>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">${cat[0]} · <b style="color:#000">${it.ch}%</b> de que salga</div></div>${doodle(cat[1],40)}</div>
+     <h3>${esc(it.title)}</h3><p class="jr-q">${esc(it.q)}</p>
+     <div class="jr-write" hidden><label class="field"><span>Tu respuesta (aunque sean palabras clave)</span><textarea rows="5"></textarea></label></div>
+     <details class="jr-sol" id="sol-${it.id}"><summary>Ver la respuesta resuelta</summary>
+      <div class="jr-ans">${fmtAns(it.ans)}</div>
+      ${it.esq&&JR.esq[it.esq]?`<div class="jr-esq"><p class="small"><b class="k">Esquema</b> ${esc(JR.esq[it.esq].t)}</p>${diagram(JR.esq[it.esq],s)}</div>`:''}
+      ${it.why&&it.why.length?`<h4>Por qué puntúa</h4><ul class="list small">${it.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
+      ${it.errs&&it.errs.length?`<h4>Lo que se quedó cojo en las prácticas</h4><ul class="list small">${it.errs.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
+      <p class="small muted jr-from">Fuente: ${fr.map(x=>x==='Individual'?'Práctica individual':x==='Extra'?'Práctica individual extra':'Práctica '+x.slice(1)).join(' y ')}, contrastado con la guía de estudio.</p>
+     </details>
+     ${it.truco?`<p class="tip"><b class="k">Truco</b> ${esc(it.truco)}</p>`:''}
+     <div class="row jr-actions"><button class="btn" data-jrw="${it.id}">Intentarlo yo primero</button><button class="btn ${ok?'dark':'y'}" data-jrok="${it.id}" aria-pressed="${ok}">${ok?'¡Me lo sé!':'Ya me lo sé'}</button></div></article>`};
+  return `<section class="jr-hero">
+    <div class="jr-hero-txt">${doodle('star',58)}<h2>Juan Ramón repite sus prácticas en el examen</h2>
+    <p>En el examen oficial cayeron <b>Ismael</b> (Individual extra, pregunta 5) y <b>la delegada Elisa</b> (Práctica 3). Aquí tienes todas sus prácticas resueltas, ordenadas por la probabilidad que les doy de salir. Cada respuesta dice de qué práctica sale.</p>
+    <div class="jr-prog"><div class="bar" style="--c:#000"><i style="width:${done/its.length*100}%"></i></div><span><b>${done}</b> de ${its.length} dominadas${done>=its.length?' · ¡todas! 🎉':done>=its.length/2?' · ya llevas más de la mitad':''}</span></div></div>
+    <div class="jr-top">${top.map(it=>`<a href="#jr-${it.id}" data-go="${it.id}" class="jr-pick"><span class="chance ${chanceCls(it.ch)}" style="--p:${it.ch}"><b>${it.ch}%</b></span><span><b>${esc(it.title)}</b><small>${jrSrcs(it).join(' · ')}</small></span></a>`).join('')}</div>
+   </section>
+   <div class="box" style="margin-top:18px"><h3 style="margin-top:0">La receta para cualquier caso práctico</h3>${diagram({k:'steps',d:JR.receta},s)}
+    <p class="small muted" style="margin:10px 0 0">${esc(JR.intro)}</p></div>
+   <div class="row" style="margin:18px 0 6px"><button class="btn dark" id="jrtest">Test de las prácticas · ${JR.test.length} preguntas</button><span class="small muted">Incluye las preguntas tipo test de la Individual, la Extra y la P6.</span></div>
+   <div class="jr-filters"><div class="chips" role="group" aria-label="Tipo">${[['all','Todo']].concat(Object.entries(JRCAT).map(([k,v])=>[k,v[0]])).map(([k,l],i)=>`<button class="chip" data-jrc="${k}" aria-pressed="${i===0}">${l}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Práctica">${['Todas'].concat(srcs).map((k,i)=>`<button class="chip" data-jrs="${k}" aria-pressed="${i===0}">${k==='Todas'?'Todas las prácticas':k==='Extra'?'Individual extra':k}</button>`).join('')}</div>
+    <label class="small"><input type="checkbox" id="jrpend"> Solo las que aún no domino</label></div>
+   <div class="jr-list" id="jrlist">${its.map(card).join('')}</div>
+   <p class="empty" id="jrnone" hidden>No hay nada con esos filtros.</p>`;
+}
+function bindJR(s){
+  let fc='all',fs='Todas';
+  const apply=()=>{const pend=$('#jrpend').checked;let n=0;
+    document.querySelectorAll('.jr').forEach(a=>{const show=(fc==='all'||a.dataset.cat===fc)&&(fs==='Todas'||a.dataset.src.split(' ').includes(fs))&&(!pend||!a.classList.contains('done'));a.hidden=!show;if(show)n++});
+    $('#jrnone').hidden=n>0;};
+  document.querySelectorAll('[data-jrc]').forEach(b=>b.onclick=()=>{fc=b.dataset.jrc;document.querySelectorAll('[data-jrc]').forEach(x=>x.setAttribute('aria-pressed',x===b));apply()});
+  document.querySelectorAll('[data-jrs]').forEach(b=>b.onclick=()=>{fs=b.dataset.jrs;document.querySelectorAll('[data-jrs]').forEach(x=>x.setAttribute('aria-pressed',x===b));apply()});
+  $('#jrpend').onchange=apply;
+  document.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();const el=document.getElementById('jr-'+a.dataset.go);if(el){el.hidden=false;el.scrollIntoView({behavior:'smooth',block:'start'})}});
+  document.querySelectorAll('[data-jrw]').forEach(b=>b.onclick=()=>{const art=b.closest('.jr');const w=art.querySelector('.jr-write');
+    if(w.hidden){w.hidden=false;w.querySelector('textarea').focus();b.textContent='Comparar con la resuelta';}
+    else{art.querySelector('details').open=true;art.querySelector('details').scrollIntoView({behavior:'smooth',block:'start'});b.textContent='Comparada';b.disabled=true;addXP(4);save();}});
+  document.querySelectorAll('[data-jrok]').forEach(b=>b.onclick=()=>{const id=b.dataset.jrok;const k='jr:'+id;const was=ST.dev[k]&&ST.dev[k].score===1;
+    ST.dev[k]={score:was?0:1,u:Date.now()};if(!was)addXP(6);save();
+    const art=b.closest('.jr');art.classList.toggle('done',!was);b.className='btn '+(was?'y':'dark');b.textContent=was?'Ya me lo sé':'¡Me lo sé!';b.setAttribute('aria-pressed',!was);
+    const done=JR.items.filter(jrDone).length;const pr=document.querySelector('.jr-prog');if(pr)pr.innerHTML=`<div class="bar" style="--c:#000"><i style="width:${done/JR.items.length*100}%"></i></div><span><b>${done}</b> de ${JR.items.length} dominadas${done>=JR.items.length?' · ¡todas! 🎉':done>=JR.items.length/2?' · ya llevas más de la mitad':''}</span>`;
+    if(!was&&done%5===0)toast(['¡Vas como un tiro!','Juan Ramón estaría orgulloso','Otra más en la saca','Eso ya no te lo quita nadie'][done/5%4|0]);});
+  $('#jrtest').onclick=()=>{const t=TESTS.psi.find(x=>x.id==='psi-jr');runQuiz(s,t.title,shuffle(t.qs),'practicas')};
 }
 
 /* ---- Tarjetas en bucle ---- */
@@ -549,20 +682,29 @@ function dur(a,b){const m=Math.round((b-a)/60000);return m<60?`${m} min`:`${Math
 const COLORS=['var(--pce)','var(--psi)','var(--joel)','var(--ariana)','var(--violet)','var(--yellow)'];
 const colorOf=n=>COLORS[[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
 function viewGrupo(){
+  mount(shell('grupo',`<h1>Grupo</h1><p class="lead">Quién está estudiando ahora, desde dónde se ha conectado cada uno y cómo va la clasificación. Sala: <b>${esc(ST.room)}</b>.</p>
+   <div id="grupo-live">${grupoInner()}</div>`));
+  lastGrupo=null;
+}
+// Se actualiza solo esta parte, como mucho cada 2 s y sin mover el scroll ni rehacer el menú.
+let lastGrupo=null,grupoT=null;
+function updateGrupo(){if(grupoT)return;grupoT=setTimeout(()=>{grupoT=null;const el=document.getElementById('grupo-live');if(!el)return;
+  const html=grupoInner();if(html===lastGrupo)return;lastGrupo=html;
+  const open=[...el.querySelectorAll('details[open]')].map(d=>d.id);el.innerHTML=html;open.forEach(id=>{const d=document.getElementById(id);if(d)d.open=true});},2000);}
+function grupoInner(){
   const st=SYNC.state;const on=SYNC.online().sort((a,b)=>a.since-b.since);
   const hist=Object.entries(st.hist).flatMap(([id,items])=>items.map(x=>Object.assign({id},x))).sort((a,b)=>b.start-a.start).slice(0,80);
   const board=Object.values(st.board).sort((a,b)=>(b.xp||0)-(a.xp||0));
-  mount(shell('grupo',`<h1>Grupo</h1><p class="lead">Quién está estudiando ahora, desde dónde se ha conectado cada uno y cómo va la clasificación. Sala: <b>${esc(ST.room)}</b>.</p>
-   ${st.status!=='on'?`<div class="box" style="margin-top:18px;background:#FFE9E6"><h3>${st.status==='try'?'Conectando con el servidor…':'Sin conexión de sincronización'}</h3><p style="margin:0">${esc(st.error||'Tu progreso se guarda en este dispositivo igualmente y se subirá en cuanto vuelva la conexión.')}</p></div>`:''}
+  return `${st.status!=='on'?`<div class="box" style="margin-top:18px;background:#FFE9E6"><h3>${st.status==='try'?'Conectando con el servidor…':'Sin conexión de sincronización'}</h3><p style="margin:0">${esc(st.error||'Tu progreso se guarda en este dispositivo igualmente y se subirá en cuanto vuelva la conexión.')}</p></div>`:''}
    <div class="sec"><h2>Conectados ahora · ${on.length}</h2></div>
    ${on.length?`<div class="people">${on.map(p=>`<div class="person"><div class="row" style="flex-wrap:nowrap"><div class="avatar" style="--c:${colorOf(p.name)}">${esc((p.name||'?')[0].toUpperCase())}</div><div><div class="nm">${esc(p.name)}${p.id===ST.user.deviceId?' (tú)':''}</div><div class="dv">${esc(p.device)}</div></div></div>
      <dl class="kv small" style="margin-top:10px"><dt>IP</dt><dd>${esc(p.ip||'—')}${p.city?` · ${esc(p.city)}`:''}</dd><dt>Está en</dt><dd>${esc(p.where||'—')}</dd><dt>Desde</dt><dd>${new Date(p.since).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})} (${dur(p.since,Date.now())})</dd></dl></div>`).join('')}</div>`:`<div class="empty">Nadie conectado ahora mismo${st.status==='on'?' aparte de ti… o la conexión aún está cargando.':'.'}</div>`}
    <div class="grid2" style="margin-top:30px"><div><div class="sec" style="margin-top:0"><h2>Clasificación</h2></div>
-     ${board.length?`<div class="box"><ol class="list board">${board.map((b,k)=>`<li><span class="pos">${k+1}</span><div class="avatar" style="--c:${colorOf(b.name)}">${esc((b.name||'?')[0].toUpperCase())}</div><div style="flex:1"><b>${esc(b.name)}</b><div class="small">${b.xp||0} puntos · racha ${b.streak||0} · SFPG ${b.m?b.m.sfpg:0}% · PCE ${b.m?b.m.pce:0}% · Psico ${b.m?b.m.psi:0}%</div></div></li>`).join('')}</ol></div>`:'<div class="empty">La clasificación aparece cuando alguien estudia con la sincronización activa.</div>'}</div>
+     ${board.length?`<div class="box"><ol class="list board">${board.map((b,k)=>`<li><span class="pos">${k+1}</span><div class="avatar" style="--c:${colorOf(b.name)}">${esc((b.name||'?')[0].toUpperCase())}</div><div style="flex:1"><b>${esc(b.name)}</b>${b.dev&&board.filter(x=>SYNC.keyOf(x.name)===SYNC.keyOf(b.name)).length>1?` <span class="small muted">(${esc(b.dev)})</span>`:''}${b.uid&&b.uid===ST.user.uid?' <span class="pill" style="padding:2px 8px">tú</span>':''}<div class="small">${b.xp||0} puntos · racha ${b.streak||0} · SFPG ${b.m?b.m.sfpg:0}% · PCE ${b.m?b.m.pce:0}% · Psico ${b.m?b.m.psi:0}%</div></div></li>`).join('')}</ol></div>`:'<div class="empty">La clasificación aparece cuando alguien estudia con la sincronización activa.</div>'}</div>
      <div><div class="sec" style="margin-top:0"><h2>Actividad</h2></div><div class="box">${st.feed.length?`<ul class="list">${st.feed.slice(0,12).map(e=>`<li><b>${esc(e.name)}</b> ${e.type==='join'?`se ha conectado desde ${esc(e.device)}`:e.type==='exam'?`ha sacado un ${esc(e.score)} en el simulacro de ${esc(e.s)}`:e.type==='session'?`ha terminado una sesión de ${e.n} pasos`:'está estudiando'} <span class="small muted">${ago(e.ts)}</span></li>`).join('')}</ul>`:'<p class="muted" style="margin:0">Aquí verás en directo lo que va haciendo la gente de la sala mientras tienes la app abierta.</p>'}</div></div></div>
    <div class="sec"><h2>Historial de conexiones</h2><span class="small muted">Últimas ${hist.length}</span></div>
    ${hist.length?`<div class="tablewrap"><table><thead><tr><th>Quién</th><th>Dispositivo</th><th>IP</th><th>Entró</th><th>Duración</th></tr></thead><tbody>${hist.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td>${esc(h.device)}</td><td>${esc(h.ip)}${h.city?`<br><span class="small muted">${esc(h.city)}</span>`:''}</td><td>${new Date(h.start).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${dur(h.start,h.last)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">El historial se rellena solo cada vez que alguien abre la app.</div>'}
-   <p class="small muted" style="margin-top:18px;max-width:70ch">El nombre del dispositivo se detecta del navegador (sistema, modelo si el navegador lo da, y navegador); los navegadores no dejan leer el nombre real del ordenador, así que cada persona puede cambiarlo en Datos. Todo esto viaja por un servidor MQTT público y gratuito: cualquiera que conozca el código de sala podría verlo.</p>`));
+   <p class="small muted" style="margin-top:18px;max-width:70ch">El nombre del dispositivo se detecta del navegador (sistema, modelo si el navegador lo da, y navegador); los navegadores no dejan leer el nombre real del ordenador, así que cada persona puede cambiarlo en Datos. Todo esto viaja por un servidor MQTT público y gratuito: cualquiera que conozca el código de sala podría verlo.</p>`;
 }
 
 /* ================= DATOS ================= */
@@ -574,23 +716,27 @@ function viewDatos(){
      <label class="field"><span>Tu nombre</span><input name="name" value="${esc(ST.user.name)}" maxlength="30"></label>
      <label class="field"><span>Nombre de este dispositivo</span><input name="alias" value="${esc(ST.user.alias)}" maxlength="40"></label>
      <label class="field"><span>Código de sala</span><input name="room" value="${esc(ST.room)}" maxlength="40" pattern="[a-zA-Z0-9_-]+"></label>
-     <p class="small muted">Todos los que pongáis el mismo código os veis en Grupo. El mismo nombre en dos dispositivos comparte progreso.</p>
+     <p class="small muted">Todos los que pongáis el mismo código os veis en Grupo. Si cambias el nombre y ya existe en la sala, te preguntará si eres la misma persona antes de juntar nada.</p>
      <label class="field"><span>Duración del pomodoro</span><select name="pomo">${[15,20,25,30,45].map(m=>`<option ${ST.pomo===m?'selected':''} value="${m}">${m} min</option>`).join('')}</select></label>
      <button class="btn dark" type="submit">Guardar cambios</button></form>
    <div class="stack"><div class="box"><h3>Copia en archivo</h3><p style="margin-top:0">Descarga un JSON con todo tu progreso. Para recuperarlo, impórtalo aquí (se mezcla con lo que ya tengas).</p>
      <div class="row"><button class="btn y" id="exp">Exportar JSON</button><label class="btn" for="imp">Importar JSON</label><input type="file" id="imp" accept="application/json,.json" class="sr"></div></div>
    <div class="box"><h3>Sincronización</h3><dl class="kv small"><dt>Estado</dt><dd>${st.status==='on'?'Conectada':st.status==='try'?'Conectando':'Desconectada'}</dd><dt>Servidor</dt><dd>${esc(st.broker||'—')}</dd><dt>Tu IP</dt><dd>${esc(st.ip||'—')}</dd><dt>Dispositivo detectado</dt><dd id="autodev">—</dd></dl>
-     <div class="row" style="margin-top:12px"><button class="btn" id="resync">Reconectar</button></div></div>
+     <div class="row" style="margin-top:12px"><button class="btn y" id="pull">Pedir mi progreso a la sala</button><button class="btn" id="resync">Reconectar</button></div></div>
    <div class="box"><h3>Empezar de cero</h3><p style="margin-top:0">Borra el progreso de este navegador. Lo que ya esté en la sala volverá a bajar si mantienes el mismo nombre.</p><button class="btn" id="reset" style="background:#FFC2BD">Borrar progreso local</button></div></div></div>`));
   SYNC.detectDevice().then(d=>{const el=$('#autodev');if(el)el.textContent=d.auto+' · '+d.screen});
   $('#pf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const room=(f.get('room')||ROOM_DEFAULT).trim().replace(/[^a-zA-Z0-9_-]/g,'')||ROOM_DEFAULT;
-    const changed=room!==ST.room||f.get('name').trim()!==ST.user.name||f.get('alias').trim()!==ST.user.alias;
-    ST.user.name=f.get('name').trim()||ST.user.name;ST.user.alias=f.get('alias').trim();ST.room=room;ST.pomo=+f.get('pomo');save();
+    const nm=(f.get('name')||'').trim()||ST.user.name;const nameChanged=SYNC.keyOf(nm)!==SYNC.keyOf(ST.user.name);
+    const changed=room!==ST.room||nm!==ST.user.name||f.get('alias').trim()!==ST.user.alias;
+    ST.room=room;ST.pomo=+f.get('pomo');
+    if(nameChanged){save();chooseIdentity(nm,f.get('alias').trim());return}
+    ST.user.name=nm;ST.user.alias=f.get('alias').trim();save();
     if(changed) SYNC.reconnect(Object.assign({},ST.user),ST.room);toast('Cambios guardados');render();};
   $('#exp').onclick=()=>{const blob=new Blob([JSON.stringify(ST,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`almudena-study-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('JSON descargado')};
   $('#imp').onchange=e=>{const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);mergeRemote(j);if(j.exams)ST.exams=ST.exams;ST.xp=Math.max(ST.xp,j.xp||0);save();toast('Progreso importado');render()}catch(err){toast('Ese archivo no es un JSON de Almudena Study')}};r.readAsText(file)};
   $('#resync').onclick=()=>{SYNC.reconnect(Object.assign({},ST.user),ST.room);toast('Reconectando')};
-  $('#reset').onclick=()=>{if(confirm('¿Seguro? Se borrará el progreso de este navegador.')){const u=ST.user,room=ST.room;ST=blank();ST.user=u;ST.room=room;try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){};toast('Progreso local borrado');render()}};
+  $('#pull').onclick=()=>{toast(SYNC.refresh()?'Pidiendo tu progreso; se mezcla con el de aquí':'Sin conexión: lo pedirá al reconectar')};
+  $('#reset').onclick=()=>{if(confirm('¿Seguro? Se borrará el progreso de este navegador.')){const u=ST.user,room=ST.room;ST=blank();ST.user=u;ST.room=room;try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){};SYNC.refresh();toast('Progreso local borrado; lo de la sala vuelve a bajar');render()}};
 }
 
 /* ================= UTILIDADES ================= */
@@ -606,18 +752,40 @@ const Pomo={el:null,end:0,rest:false,timer:null,
   stop(){clearInterval(this.timer);if(this.el)this.el.remove();this.el=null}};
 
 /* ================= ARRANQUE ================= */
+let subscribed=false;
+function onSync(){const [r]=route();if(!busy()&&r==='grupo')updateGrupo();updateDots();}
 function startSync(){
   SYNC.state.onProgress=r=>mergeRemote(r);
-  SYNC.subscribe(()=>{const [r]=route();if(!busy()&&r==='grupo')render();else updateDots();});
+  SYNC.state.getPayload=()=>PROBING||!ST.user?null:[progressPayload(),boardPayload()];
+  if(!subscribed){subscribed=true;SYNC.subscribe(onSync);}
   SYNC.connect(Object.assign({},ST.user),ST.room);
-  setTimeout(()=>save(),6000);
+  save(); // queda en espera hasta recibir lo que hay en la sala
 }
+// Al volver a la app (otra pestaña, móvil desbloqueado…) se vuelve a pedir el progreso.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ST.user&&SYNC.state.me)SYNC.refresh()});
 function updateDots(){const st=SYNC.state;const dot=st.status==='on'?'on':st.status==='try'?'try':'';const on=SYNC.online().length;
   const rs=document.querySelector('.rail .sync');if(rs)rs.innerHTML=`<span class="dot ${dot}"></span>${st.status==='on'?`Sincronizado · ${on} en línea`:st.status==='try'?'Conectando…':'Sin sincronizar'}`;
   const mt=document.querySelector('.mobile-top .pill');if(mt)mt.innerHTML=`<span class="dot ${dot}"></span>${on} en línea`;}
 const params=new URLSearchParams(location.search);
 if(params.get('sala')){ST.room=params.get('sala').replace(/[^a-zA-Z0-9_-]/g,'')||ROOM_DEFAULT;try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){}}
-render();
-if(ST.user) startSync();
+/* ---- Contraseña de acceso ---- */
+// Candado sencillo: la contraseña no está escrita tal cual en el código, solo su huella.
+const LOCK='almstudy:unlock';
+const norm=t=>String(t||'').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function fnv(t){let h=0x811c9dc5;for(const c of 'alm#'+t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(36)}
+const PASS_H='klbkko';
+function unlocked(){try{return localStorage.getItem(LOCK)===PASS_H}catch(e){return false}}
+function boot(){render();if(ST.user&&sessionOK()) startSync();}
+function renderLock(err){
+  document.getElementById('root').innerHTML=`<div class="modal lock" role="dialog" aria-labelledby="lt"><form class="box who" id="lf">
+   <div class="brand" style="color:#000;margin:0 0 10px">Almudena<br>Study</div>
+   <h2 id="lt">Contraseña</h2><p class="muted" style="margin-top:0">Escríbela una vez y este dispositivo la recordará.</p>
+   <label class="field"><span>Contraseña</span><input name="pw" type="password" autocomplete="current-password" required autofocus></label>
+   ${err?'<p class="tip warn" role="alert">Esa no es. Prueba otra vez.</p>':''}
+   <button class="btn dark big" type="submit">Entrar</button></form></div>`;
+  const i=$('#lf input');i.focus();
+  $('#lf').onsubmit=e=>{e.preventDefault();if(fnv(norm(i.value))===PASS_H){try{localStorage.setItem(LOCK,PASS_H)}catch(e){};boot()}else renderLock(true)};
+}
+if(unlocked()) boot(); else renderLock();
 window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS};
 })();
