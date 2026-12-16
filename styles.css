@@ -11,6 +11,7 @@
   --ok:#14B85A;
   --bad:#FF3B30;
   --violet:#8B5CFF;
+  --ama:#A970FF;      /* violeta: Psicología de Amalia */
   --r-big:22px;
   --r-mid:14px;
   --r-small:9px;
@@ -256,7 +257,7 @@ th{font-family:var(--display);font-weight:800}
   .mobile-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
   .mobile-top .brand{color:#000;margin:0;font-size:22px}
   .mobile-nav{
-    display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:10px;z-index:50;
+    display:grid;grid-template-columns:repeat(6,1fr);position:fixed;left:10px;right:10px;bottom:10px;z-index:50;
     background:var(--ink);border-radius:20px;padding:6px;box-shadow:0 0 0 3px var(--yellow)
   }
   .mobile-nav a{color:#fff;text-decoration:none;text-align:center;font-size:11px;font-weight:700;padding:6px 2px;border-radius:14px}

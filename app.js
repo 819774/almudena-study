@@ -17,17 +17,21 @@ const SUBJ={
   pce:{id:'pce',code:'63201',short:'PCE',name:'Procesos y contextos educativos',date:'2026-12-16T09:00:00',c:'var(--pce)',
         exam:{n:20,opts:4,pen:1/3,formula:'(aciertos − errores ÷ 3) ÷ nº preguntas × 10 (penalización supuesta)'}},
   psi:{id:'psi',code:'63200',short:'Psico',name:'Psicología del desarrollo y de la educación',date:'2026-12-18T09:00:00',c:'var(--psi)',
-        exam:{n:22,opts:3,pen:0.5,formula:'(aciertos − errores × 0,5) ÷ 2,2'}}
+        exam:{n:22,opts:3,pen:0.5,formula:'(aciertos − errores × 0,5) ÷ 2,2'}},
+  ama:{id:'ama',code:'63200',short:'Amalia',name:'Psicología · parte de Amalia',date:'2026-12-18T09:00:00',c:'var(--ama)',
+        exam:{n:20,opts:4,pen:1/3,formula:'Cada error resta lo que vale una respuesta al azar: en verdadero/falso, 1 acierto; en test de 4, ⅓. Penalización supuesta (no viene en los apuntes)'}}
 };
 // tarjetas
-const CARDS={pce:[],psi:[],joel:[],ariana:[]};
+const CARDS={pce:[],psi:[],joel:[],ariana:[],ama:[]};
+const AMA=window.AMA||{cards:[],vf:{},mc:{},aplica:[],autores:[],cases:[],esq:[],cheat:[]};
+AMA.cards.forEach((c,i)=>CARDS.ama.push({id:'ama:c'+i,s:'ama',tag:c[0],f:c[1],b:c[2],x:c[3]}));
 PCE.cards.forEach((c,i)=>CARDS.pce.push({id:'pce:c'+i,s:'pce',tag:c.t,f:c.f,b:c.b,x:(EX.pce||[])[i]}));
 PSI.cards.forEach((c,i)=>CARDS.psi.push({id:'psi:c'+i,s:'psi',tag:c.t,f:c.f,b:c.b,x:(EX.psi||[])[i]}));
 PSI.official.forEach((c,i)=>CARDS.psi.push({id:'psi:o'+i,s:'psi',tag:'Examen oficial P'+(i+1),f:c.q,b:c.a,x:'Por qué: '+c.e+' Esta pregunta cayó en el examen oficial, así que puede repetirse con otras palabras.'}));
 SF.joel.forEach((c,i)=>CARDS.joel.push({id:'sf:j'+i,s:'sfpg',part:'joel',tag:'Joel · '+c.t,f:c.f,b:c.b,x:(EX.joel||[])[i]}));
 SF.ariana.forEach((c,i)=>CARDS.ariana.push({id:'sf:a'+i,s:'sfpg',part:'ariana',tag:'Ariana · '+c.t,f:c.f,b:c.b,x:(EX.ariana||[])[i]}));
 // tests
-const TESTS={pce:[],psi:[],joel:[],ariana:[]};
+const TESTS={pce:[],psi:[],joel:[],ariana:[],ama:[]};
 const themes={T1:'Historia, currículum y autonomías',T2:'LOMLOE y enseñanzas',T3:'Centros y tutoría',T4:'Diversidad e inclusión',T5:'Metodologías y CDD',T6:'Evaluación'};
 Object.keys(themes).forEach(t=>{
   const qs=PCE.test.map((q,i)=>Object.assign({id:'pce:q'+i,s:'pce'},q)).filter(q=>q.t===t);
@@ -46,6 +50,10 @@ TESTS.pce.sort((a,b)=>a.title.localeCompare(b.title,'es'));
 if(XT.psi) Object.keys(XT.psi).forEach((t,k)=>TESTS.psi.push({id:'psi-x-'+k,title:t,qs:mk(XT.psi[t],'psi:x:'+k,'psi')}));
 const JR=window.JR||null;
 if(JR) TESTS.psi.push({id:'psi-jr',title:'Prácticas de Juan Ramón (test)',qs:JR.test.map((q,i)=>({id:'psi:jr:'+i,s:'psi',q:q[0],o:q[1],a:q[2],e:q[3],src:q[4]}))});
+Object.entries(AMA.vf).forEach(([t,arr],k)=>TESTS.ama.push({id:'ama-vf'+k,title:t,qs:arr.map((q,i)=>({id:'ama:vf'+k+':'+i,s:'ama',q:q[0],o:['Verdadero','Falso'],a:q[1]?0:1,e:q[2],vf:true}))}));
+Object.entries(AMA.mc).forEach(([t,arr],k)=>TESTS.ama.push({id:'ama-mc'+k,title:t,qs:mk(arr,'ama:mc'+k,'ama')}));
+if(AMA.aplica.length) TESTS.ama.push({id:'ama-ap',title:'¿Qué concepto explica esta situación?',qs:mk(AMA.aplica,'ama:ap','ama')});
+if(AMA.autores.length) TESTS.ama.push({id:'ama-au',title:'Autor ↔ concepto',qs:AMA.autores.map((r,i)=>{const o=shuffle(r[2]);return {id:'ama:au:'+i,s:'ama',q:'¿Qué autor o autora va con esto? '+r[0],o,a:o.indexOf(r[1]),e:r[0]+' → '+r[1]+'.'}})});
 if(XT.joel) TESTS.joel.push({id:'sf-xj',title:'Repaso de todo el temario de Joel',qs:mk(XT.joel,'sf:xj','sfpg','joel')});
 if(XT.ariana) TESTS.ariana.push({id:'sf-xa',title:'Repaso de todo el temario de Ariana',qs:mk(XT.ariana,'sf:xa','sfpg','ariana')});
 const allQ=k=>TESTS[k].flatMap(t=>t.qs);
@@ -62,8 +70,9 @@ function cardQuiz(s){
 }
 const BANK=window.PCEBANK||{tests:{},devProf:[],cases:[],hot:[]};
 TESTS.pcebank=Object.keys(BANK.tests).map((t,k)=>({id:'bank-'+k,title:t,qs:BANK.tests[t].map((q,i)=>({id:'bank:'+k+':'+i,s:'pce',q:q[0],o:q[1],a:q[2],e:q[3],note:q[4],bank:true}))}));
-const DEV={pce:BANK.devProf.map(d=>Object.assign({s:'pce',kind:'dev'},d)).concat(PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d))),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d))};
-const CHEAT={pce:PCE.cheat,psi:PSI.cheat,joel:D.sfpgTips.joel,ariana:D.sfpgTips.ariana};
+const DEV={pce:BANK.devProf.map(d=>Object.assign({s:'pce',kind:'dev'},d)).concat(PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d))),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d)),ama:AMA.cases.slice().sort((a,b)=>b.ch-a.ch).map(d=>Object.assign({s:'ama',kind:'case'},d))};
+if(window.ESQ) ESQ.ama=AMA.esq;
+const CHEAT={ama:AMA.cheat,pce:PCE.cheat,psi:PSI.cheat,joel:D.sfpgTips.joel,ariana:D.sfpgTips.ariana};
 
 /* ================= ESTADO ================= */
 const KEY='almstudy:v1';
@@ -78,7 +87,7 @@ function save(){
   clearTimeout(saveT);saveT=setTimeout(()=>{if(ST.user) SYNC.publishProgress();},800);
 }
 function progressPayload(){return {cards:ST.cards,qs:ST.qs,dev:ST.dev,exams:ST.exams.slice(-60),xp:ST.xp,days:ST.days,u:ST.u}}
-function boardPayload(){return {uid:ST.user.uid,dev:ST.user.alias||'',name:ST.user.name,xp:ST.xp,streak:streak(),m:{sfpg:mastery('sfpg'),pce:mastery('pce'),psi:mastery('psi')},ts:Date.now()}}
+function boardPayload(){return {uid:ST.user.uid,dev:ST.user.alias||'',name:ST.user.name,xp:ST.xp,streak:streak(),m:{sfpg:mastery('sfpg'),pce:mastery('pce'),psi:mastery('psi'),ama:mastery('ama')},ts:Date.now()}}
 function mergeMap(a,b){const o=Object.assign({},a);for(const k in b){if(!o[k]||(b[k].u||0)>(o[k].u||0))o[k]=b[k]}return o}
 function mergeRemote(r){
   if(!r||typeof r!=='object'||PROBING)return;
@@ -139,7 +148,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
   if(a.getAttribute('href')===location.hash){e.preventDefault();reroute();}});
 function goTo(h){if(location.hash===h)reroute();else location.hash=h}
 function route(){const h=location.hash.replace(/^#\/?/,'')||'hoy';return h.split('/')}
-const NAV=[['hoy','Hoy','★'],['sfpg','SFPG','◆'],['pce','PCE','▲'],['psi','Psico','●'],['grupo','Grupo','◎'],['datos','Datos','⇅']];
+const NAV=[['hoy','Hoy','★'],['sfpg','SFPG','◆'],['pce','PCE','▲'],['psi','Psico','●'],['ama','Amalia','■'],['grupo','Grupo','◎'],['datos','Datos','⇅']];
 function shell(active,html){
   const navItems=NAV.map(([k,l,i])=>`<a href="#/${k}" ${active===k?'aria-current="page"':''}><span class="ic" aria-hidden="true">${i}</span>${l}</a>`).join('');
   const mobileItems=NAV.filter(n=>n[0]!=='datos').map(([k,l,i])=>`<a href="#/${k}" ${active===k?'aria-current="page"':''}><span class="ic" aria-hidden="true">${i}</span>${l}</a>`).join('');
@@ -259,7 +268,7 @@ function viewHoy(){
      <p class="lead">${ne?`El próximo examen es <b>${esc(ne.short)}</b> ${daysLeft(ne.id)===0?'hoy':daysLeft(ne.id)===1?'mañana':'en '+daysLeft(ne.id)+' días'}. Pulsa el botón negro y la app decide por ti qué toca.`:'Exámenes terminados. A descansar.'}</p></div>
      <button class="go" id="go"><span class="mins">unos 15 min</span><b>Estudiar ahora</b><span>Tarjetas que tocan, tus fallos y preguntas nuevas, mezclado.</span></button>
    </section>
-   <div class="tickets">${['sfpg','pce','psi'].map(k=>ticket(SUBJ[k])).join('')}</div>
+   <div class="tickets">${['sfpg','pce','psi','ama'].map(k=>ticket(SUBJ[k])).join('')}</div>
    <div class="grid2">
      <div class="box"><h3>Lo pendiente</h3><ul class="list">
        ${due.map(d=>`<li class="row" style="justify-content:space-between"><span><b>${SUBJ[d.k].short}</b> · ${d.n} tarjetas por repasar${d.f?` · ${d.f} fallos`:''}</span><a class="btn" href="#/${d.k}">Abrir</a></li>`).join('')}
@@ -361,11 +370,11 @@ document.addEventListener('keydown',e=>{if(VIEW&&VIEW.key&&!/INPUT|TEXTAREA|SELE
 /* ================= ASIGNATURA ================= */
 function viewSubject(s,tab){
   const S=SUBJ[s];const d=daysLeft(s);
-  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='psi'?'Casos prácticos':'Desarrollo']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
+  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
   if(!tabs.find(t=>t[0]===tab)) tab='tarjetas';
   const partSel=s==='sfpg'?`<div class="chips" role="group" aria-label="Parte" style="margin-top:14px">${[['joel','Parte de Joel'],['ariana','Parte de Ariana'],['junto','Las dos juntas']].map(([k,l])=>`<button class="chip" data-mode="${k}" aria-pressed="${ST.sfpgMode===k}">${l}</button>`).join('')}</div>`:'';
   const col=s==='sfpg'?(ST.sfpgMode==='joel'?'var(--joel)':ST.sfpgMode==='ariana'?'var(--ariana)':S.c):S.c;
-  const examInfo={sfpg:'Test de 20 preguntas, 4 opciones; cada error resta ⅓.',pce:'Medio test y medio desarrollo: dan 3 preguntas de desarrollo y eliges una.',psi:'Test de 22 preguntas con 3 opciones (el error resta 0,5) y casos prácticos.'}[s];
+  const examInfo={sfpg:'Test de 20 preguntas, 4 opciones; cada error resta ⅓.',pce:'Medio test y medio desarrollo: dan 3 preguntas de desarrollo y eliges una.',psi:'Test de 22 preguntas con 3 opciones (el error resta 0,5) y casos prácticos.',ama:'Verdadero o falso, test de 4 alternativas y casos prácticos parecidos a los de clase. Hay que aplicar los conceptos a situaciones reales y saber qué autor va con cada uno. Usa lenguaje no sexista.'}[s];
   let body='';
   if(tab==='tarjetas') body=tabCards(s);
   if(tab==='tests') body=tabTests(s);
@@ -412,9 +421,9 @@ function tabTests(s){
 }
 function tabDev(s){
   const ds=DEV[s];
-  const intro=s==='pce'?'En el examen dan 3 preguntas y eliges una. Aquí tienes los 6 simulacros del Gran Premio con su respuesta modelo y 2 extra. Escribe de memoria, compara y marca lo que te faltó.':'El práctico vale hasta 3,5 y son 2 casos del mismo valor. Escribe tu respuesta, compárala con el modelo y marca lo que has cubierto.';
+  const intro=s==='ama'?'Los casos de clase de Amalia resueltos y los dos ejemplos que dio del examen, ordenados por la probabilidad que les doy de salir. Para cada uno: datos, lo que no podemos suponer, concepto con su autor y qué harías. Escribe, compara y marca lo que cubriste.':s==='pce'?'En el examen dan 3 preguntas y eliges una. Aquí tienes los 6 simulacros del Gran Premio con su respuesta modelo y 2 extra. Escribe de memoria, compara y marca lo que te faltó.':'El práctico vale hasta 3,5 y son 2 casos del mismo valor. Escribe tu respuesta, compárala con el modelo y marca lo que has cubierto.';
   return `<p class="lead" style="margin:0 0 18px">${intro}</p><div class="tiles">${ds.map(d=>{const st=ST.dev[d.id];
-    return `<button class="tile" data-dev="${d.id}"><span class="pill" style="align-self:flex-start">${esc(d.tag||(d.id.startsWith('x')?'Pregunta extra':'Simulacro '+d.id[1]))}</span><span class="t">${esc(d.title)}</span><span class="n">${st?`Última vez: ${Math.round(st.score*100)}% cubierto`:'Sin practicar'}</span><div class="bar" style="--c:${SUBJ[s].c}"><i style="width:${st?st.score*100:0}%"></i></div></button>`}).join('')}</div>`;
+    return `<button class="tile" data-dev="${d.id}"><span class="row" style="gap:6px"><span class="pill" style="align-self:flex-start">${esc(d.tag||(d.id.startsWith('x')?'Pregunta extra':'Simulacro '+d.id[1]))}</span>${d.ch?`<span class="pill ink">${d.ch}% de que salga</span>`:''}</span><span class="t">${esc(d.title)}</span><span class="n">${st?`Última vez: ${Math.round(st.score*100)}% cubierto`:'Sin practicar'}</span><div class="bar" style="--c:${SUBJ[s].c}"><i style="width:${st?st.score*100:0}%"></i></div></button>`}).join('')}</div>`;
 }
 function tabExam(s){
   const E=SUBJ[s].exam;const hist=ST.exams.filter(e=>e.s===s).slice(-6).reverse();
@@ -499,7 +508,7 @@ function bindTab(s,tab){
     document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{const t=b.dataset.tag;const sub=cardsFor(s).filter(c=>c.tag===t||c.tag.replace(/ P\d+$/,'')===t);const due=sub.filter(cardDue);runCards(s,due.length?due:sub)});
   }
   if(tab==='tests'){
-    document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{const g=['pce','psi','joel','ariana'].map(k=>TESTS[k].find(t=>t.id===b.dataset.test)).find(Boolean);runQuiz(s,g.title,g.qs)});
+    document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{const g=['pce','psi','joel','ariana','ama'].map(k=>TESTS[k].find(t=>t.id===b.dataset.test)).find(Boolean);runQuiz(s,g.title,g.qs)});
     document.querySelectorAll('[data-special]').forEach(b=>b.onclick=()=>{
       if(b.dataset.special==='fails') runQuiz(s,'Mis fallos',shuffle(questionsFor(s).filter(qFailed)));
       else if(b.dataset.special==='cards') runQuiz(s,'Test de todas las tarjetas',cardQuiz(s));
@@ -635,7 +644,8 @@ function runExam(s){
     if(blanks&&!confirm(`Tienes ${blanks} en blanco. ¿Entregar igualmente?`))return;
     clearInterval(tick);VIEW.busy=false;
     let a=0,w=0,b=0;qs.forEach((q,k)=>{if(sel[k]===null)b++;else if(sel[k]===q.a){a++;recordQ(q,true)}else{w++;recordQ(q,false)}});
-    const score=s==='psi'?Math.max(0,(a-w*E.pen)/(qs.length/10)):Math.max(0,(a-w*E.pen)/qs.length*10);
+    const pen=s==='ama'?qs.reduce((t,q,k)=>t+(sel[k]!==null&&sel[k]!==q.a?1/(q.o.length-1):0),0):w*E.pen;
+    const score=s==='psi'?Math.max(0,(a-pen)/(qs.length/10)):Math.max(0,(a-pen)/qs.length*10);
     const mode=s==='sfpg'?({joel:'Joel',ariana:'Ariana',junto:'Joel + Ariana'})[ST.sfpgMode]:'-';
     ST.exams.push({s,mode,score,a,w,b,n:qs.length,t:Date.now(),u:Date.now()});addXP(10);save();
     SYNC.event({type:'exam',s:SUBJ[s].short,score:fmt(score)});
@@ -700,7 +710,7 @@ function grupoInner(){
    ${on.length?`<div class="people">${on.map(p=>`<div class="person"><div class="row" style="flex-wrap:nowrap"><div class="avatar" style="--c:${colorOf(p.name)}">${esc((p.name||'?')[0].toUpperCase())}</div><div><div class="nm">${esc(p.name)}${p.id===ST.user.deviceId?' (tú)':''}</div><div class="dv">${esc(p.device)}</div></div></div>
      <dl class="kv small" style="margin-top:10px"><dt>IP</dt><dd>${esc(p.ip||'—')}${p.city?` · ${esc(p.city)}`:''}</dd><dt>Está en</dt><dd>${esc(p.where||'—')}</dd><dt>Desde</dt><dd>${new Date(p.since).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})} (${dur(p.since,Date.now())})</dd></dl></div>`).join('')}</div>`:`<div class="empty">Nadie conectado ahora mismo${st.status==='on'?' aparte de ti… o la conexión aún está cargando.':'.'}</div>`}
    <div class="grid2" style="margin-top:30px"><div><div class="sec" style="margin-top:0"><h2>Clasificación</h2></div>
-     ${board.length?`<div class="box"><ol class="list board">${board.map((b,k)=>`<li><span class="pos">${k+1}</span><div class="avatar" style="--c:${colorOf(b.name)}">${esc((b.name||'?')[0].toUpperCase())}</div><div style="flex:1"><b>${esc(b.name)}</b>${b.dev&&board.filter(x=>SYNC.keyOf(x.name)===SYNC.keyOf(b.name)).length>1?` <span class="small muted">(${esc(b.dev)})</span>`:''}${b.uid&&b.uid===ST.user.uid?' <span class="pill" style="padding:2px 8px">tú</span>':''}<div class="small">${b.xp||0} puntos · racha ${b.streak||0} · SFPG ${b.m?b.m.sfpg:0}% · PCE ${b.m?b.m.pce:0}% · Psico ${b.m?b.m.psi:0}%</div></div></li>`).join('')}</ol></div>`:'<div class="empty">La clasificación aparece cuando alguien estudia con la sincronización activa.</div>'}</div>
+     ${board.length?`<div class="box"><ol class="list board">${board.map((b,k)=>`<li><span class="pos">${k+1}</span><div class="avatar" style="--c:${colorOf(b.name)}">${esc((b.name||'?')[0].toUpperCase())}</div><div style="flex:1"><b>${esc(b.name)}</b>${b.dev&&board.filter(x=>SYNC.keyOf(x.name)===SYNC.keyOf(b.name)).length>1?` <span class="small muted">(${esc(b.dev)})</span>`:''}${b.uid&&b.uid===ST.user.uid?' <span class="pill" style="padding:2px 8px">tú</span>':''}<div class="small">${b.xp||0} puntos · racha ${b.streak||0} · SFPG ${b.m?b.m.sfpg:0}% · PCE ${b.m?b.m.pce:0}% · Psico ${b.m?b.m.psi:0}% · Amalia ${b.m&&b.m.ama?b.m.ama:0}%</div></div></li>`).join('')}</ol></div>`:'<div class="empty">La clasificación aparece cuando alguien estudia con la sincronización activa.</div>'}</div>
      <div><div class="sec" style="margin-top:0"><h2>Actividad</h2></div><div class="box">${st.feed.length?`<ul class="list">${st.feed.slice(0,12).map(e=>`<li><b>${esc(e.name)}</b> ${e.type==='join'?`se ha conectado desde ${esc(e.device)}`:e.type==='exam'?`ha sacado un ${esc(e.score)} en el simulacro de ${esc(e.s)}`:e.type==='session'?`ha terminado una sesión de ${e.n} pasos`:'está estudiando'} <span class="small muted">${ago(e.ts)}</span></li>`).join('')}</ul>`:'<p class="muted" style="margin:0">Aquí verás en directo lo que va haciendo la gente de la sala mientras tienes la app abierta.</p>'}</div></div></div>
    <div class="sec"><h2>Historial de conexiones</h2><span class="small muted">Últimas ${hist.length}</span></div>
    ${hist.length?`<div class="tablewrap"><table><thead><tr><th>Quién</th><th>Dispositivo</th><th>IP</th><th>Entró</th><th>Duración</th></tr></thead><tbody>${hist.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td>${esc(h.device)}</td><td>${esc(h.ip)}${h.city?`<br><span class="small muted">${esc(h.city)}</span>`:''}</td><td>${new Date(h.start).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${dur(h.start,h.last)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">El historial se rellena solo cada vez que alguien abre la app.</div>'}
