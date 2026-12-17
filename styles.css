@@ -501,3 +501,9 @@ details.ans[open] summary::before{content:"− "}
   .epi-hero{grid-template-columns:minmax(0,1fr)}
   .cm figcaption{font-size:.7rem}
 }
+.eb-case p{font-size:clamp(1rem,1.9vw,1.25rem);line-height:1.5;margin:12px 0 0}
+.eb-note h3{margin:0 0 8px;font-size:clamp(1.2rem,2.6vw,1.8rem);display:inline-block;background:var(--yellow);border:3px solid #000;border-radius:12px;padding:2px 12px}
+.eb-note p{margin:0;font-size:clamp(1rem,1.9vw,1.25rem);line-height:1.5}
+.eb-tip{text-align:center}.eb-tip h3{font-size:clamp(1.3rem,3vw,2.1rem);margin:8px auto 0;max-width:30ch;background:#FFE1EF;border:3px solid #000;border-radius:16px;padding:12px 18px;box-shadow:5px 5px 0 #000}
+.eb-think{text-align:center}.eb-think h3{font-size:clamp(1.3rem,3vw,2rem);margin:0 0 14px}
+.eb-quiz .cd.big,.eb-think .cd.big{display:inline-grid;place-content:center;width:84px;height:84px;border-radius:50%;background:#000;color:var(--yellow);font-size:2.4rem;font-family:var(--display,inherit)}

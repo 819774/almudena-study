@@ -57,6 +57,6 @@ Tu progreso no se pierde: está en el navegador y en la sala.
 
 
 ## Vídeos de Psicología
-En Psico → «Vídeos con las chicas» hay 7 capítulos con personajes (Paula, Almudena, Raquel, María y Belén). La voz la pone el propio navegador (síntesis de voz del sistema), así que suena distinta en cada dispositivo; si no hay voz en español, salen los subtítulos y avanza solo. Los guiones están en `episodios.js`.
+En Psico → «Vídeos con las chicas» hay 7 capítulos con personajes (Paula, Almudena, Raquel, María y Belén). La voz la pone el propio navegador (síntesis de voz del sistema), así que suena distinta en cada dispositivo; si no hay voz en español, salen los subtítulos y avanza solo. Los guiones están en `episodios.js`. Debajo están los casos prácticos de Juan Ramón en vídeo (24, ordenados por probabilidad), y en Amalia → «Vídeos de casos» sus 11 casos; esos se generan solos a partir de `jr.js` y `ama.js`.
 
 La carpeta `videos/` tiene un vídeo resumen por tema (MP4 de 2-3 min) y su imagen de portada. En la web se ven en Psico → Vídeos resumen con la contraseña 2002. Son archivos públicos del repositorio: la contraseña solo evita que se vean desde la app sin ella.

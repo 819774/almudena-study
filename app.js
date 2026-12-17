@@ -370,7 +370,7 @@ document.addEventListener('keydown',e=>{if(VIEW&&VIEW.key&&!/INPUT|TEXTAREA|SELE
 /* ================= ASIGNATURA ================= */
 function viewSubject(s,tab){
   const S=SUBJ[s];const d=daysLeft(s);
-  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='psi'?[['videos','Vídeos con las chicas']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
+  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='psi'?[['videos','Vídeos con las chicas']]:s==='ama'?[['videos','Vídeos de casos']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
   if(!tabs.find(t=>t[0]===tab)) tab='tarjetas';
   const partSel=s==='sfpg'?`<div class="chips" role="group" aria-label="Parte" style="margin-top:14px">${[['joel','Parte de Joel'],['ariana','Parte de Ariana'],['junto','Las dos juntas']].map(([k,l])=>`<button class="chip" data-mode="${k}" aria-pressed="${ST.sfpgMode===k}">${l}</button>`).join('')}</div>`:'';
   const col=s==='sfpg'?(ST.sfpgMode==='joel'?'var(--joel)':ST.sfpgMode==='ariana'?'var(--ariana)':S.c):S.c;
@@ -639,6 +639,10 @@ function epBoard(b,s){
   if(b.k==='title') return `<div class="eb-title"><p>${esc(b.t)}</p><h2>${esc(b.s)}</h2></div>`;
   if(b.k==='vs') return `<div class="eb-vs"><div><h3>${esc(b.a[0])}</h3><p>${esc(b.a[1])}</p></div><span class="eb-x">vs</span><div class="dark"><h3>${esc(b.b[0])}</h3><p>${esc(b.b[1])}</p></div></div>`;
   if(b.k==='trick') return `<div class="eb-trick"><p class="small">Truco para memorizar</p><div class="tiles">${b.l.map((l,i)=>`<div class="lt" style="--i:${i}"><b>${esc(l)}</b><span>${esc(b.m[i])}</span></div>`).join('')}</div></div>`;
+  if(b.k==='case') return `<div class="eb-case"><div class="row" style="gap:8px"><span class="pill">${esc(b.src)}</span><span class="pill ink">${b.ch}% de que caiga</span></div><p>${esc(b.text)}</p></div>`;
+  if(b.k==='note') return `<div class="eb-note">${b.h?`<h3>${esc(b.h)}</h3>`:''}<p>${md(b.text)}</p></div>`;
+  if(b.k==='tip') return `<div class="eb-tip"><p class="small">Truco para recordarlo</p><h3>${esc(b.text)}</h3></div>`;
+  if(b.k==='think') return `<div class="eb-think"><h3>${esc(b.text)}</h3><b class="cd big" id="thk">${b.sec}</b><p class="small">Pausa para pensar. Pulsa ▶▶ si ya lo tienes.</p></div>`;
   if(b.k==='list') return `<ol class="eb-list">${b.d.map(([h,t])=>`<li><b>${esc(h)}</b>${t?` <span>${esc(t)}</span>`:''}</li>`).join('')}</ol>`;
   if(b.k==='matrix') return `<div class="eb-dg">${diagram({k:'matrix',d:{x:b.x,y:b.y,cells:b.cells}},s)}</div>`;
   return `<div class="eb-dg">${diagram({k:b.k,d:b.d},s)}</div>`;
@@ -646,25 +650,25 @@ function epBoard(b,s){
 let epVoices=[];
 function loadEpVoices(){try{const all=speechSynthesis.getVoices();epVoices=all.filter(v=>/^es(-|_|$)/i.test(v.lang)).sort((a,b)=>(/es-ES/i.test(b.lang)-/es-ES/i.test(a.lang))||(b.localService-a.localService))}catch(e){epVoices=[]}}
 if('speechSynthesis' in window){loadEpVoices();try{speechSynthesis.onvoiceschanged=loadEpVoices}catch(e){}}
-function runEpisode(s,ep){
+function runEpisode(s,ep,list,back){list=list||EPIS.eps;back=back||'videos';const lab=ep.lab||('Capítulo '+ep.n);
   VIEW={busy:true};const C=EPIS.cast;const L=ep.lines;let i=0,playing=false,token=0,timer=null,qtimer=null,qgen=0,board=null,speed=+(ST.epSpeed||1);
   let voiceOn=('speechSynthesis' in window)&&ST.epVoice!==false;
   const hasTTS='speechSynthesis' in window;
   mount(shell(s,`<div class="epi" id="epi">
-   <div class="epi-top"><a class="btn" href="#/${s}/videos" id="epx">Salir</a><b>Capítulo ${ep.n} · ${esc(ep.t)}</b><span class="small" id="epc"></span><button class="btn" id="epfs" title="Pantalla completa">⛶</button></div>
+   <div class="epi-top"><a class="btn" href="#/${s}/${back}" id="epx">Salir</a><b>${esc(lab)} · ${esc(ep.t)}</b><span class="small" id="epc"></span><button class="btn" id="epfs" title="Pantalla completa">⛶</button></div>
    <div class="epi-board" id="epb"></div>
    <div class="epi-bub" id="epbub"><span class="who" id="epwho"></span><p id="eptxt"></p></div>
    <div class="epi-cast">${CASTK.map(k=>`<figure class="cm" data-k="${k}">${avatar(k)}<figcaption>${esc(C[k].name)}</figcaption></figure>`).join('')}</div>
    <div class="epi-ctrl"><button class="btn" id="epprev" aria-label="Anterior">◀◀</button><button class="btn dark" id="epplay">▶ Play</button><button class="btn" id="epnext" aria-label="Siguiente">▶▶</button>
     <button class="btn" id="epvoice" ${hasTTS?'':'disabled'}>${voiceOn?'Voz: sí':'Voz: no'}</button><button class="btn" id="epspd">${speed}×</button></div>
-   <div class="epi-start" id="epstart"><div><p class="small">Capítulo ${ep.n}</p><h2>${esc(ep.t)}</h2><p>${esc(ep.sub)}</p><button class="btn dark big" id="epgo">▶ Empezar</button>
+   <div class="epi-start" id="epstart"><div><p class="small">${esc(lab)}${ep.ch?` · <b>${ep.ch}% de que caiga</b>`:''}</p><h2>${esc(ep.t)}</h2><p>${esc(ep.sub)}</p><button class="btn dark big" id="epgo">▶ Empezar</button>
     ${hasTTS?'':'<p class="small">Este navegador no puede leer en voz alta: verás los bocadillos con subtítulos.</p>'}</div></div>
   </div>`));
   const stage=$('#epi');
   const stop=()=>{token++;qgen++;clearTimeout(timer);clearTimeout(qtimer);try{speechSynthesis.cancel()}catch(e){};document.querySelectorAll('.cm').forEach(c=>c.classList.remove('talk'))};
   VIEW.cleanup=()=>{stop()};
   const setPlay=p=>{playing=p;$('#epplay').textContent=p?'❚❚ Pausa':'▶ Play'};
-  const clean=t=>t.replace(/\*\*/g,'').replace(/[«»]/g,'');
+  const clean=t=>t.replace(/\*\*/g,'').replace(/[«»]/g,'').replace(/\(T(\d)(?:-T?(\d))?\)/g,(m,a,b)=>b?`, temas ${a} y ${b},`:`, tema ${a},`).replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/≠/g,' no es ').replace(/\s\+\s/g,' más ').replace(/×/g,' por ').replace(/…/g,'.').replace(/\s*\/\s*/g,' o ');
   function say(text,who,cb){
     const my=++token;clearTimeout(timer);
     const words=clean(text).split(/\s+/).length;const est=Math.max(2.4,words/2.5+0.8)/speed;
@@ -687,8 +691,9 @@ function runEpisode(s,ep){
     const line=L[i];
     document.querySelectorAll('.cm').forEach(c=>c.classList.remove('on','cheer'));
     if(line[0]==='quiz') return quiz(line,auto);
+    if(line[0]==='think') return think(line,auto);
     if(b!==board){board=b;const el=$('#epb');el.innerHTML=epBoard(b,s);el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
-    const who=line[0];const name=who==='all'?'Todas':C[who].name;
+    const who=line[0];const name=(who==='all'?'Todas':C[who].name)+(line[3]?' · '+line[3]:'');
     (who==='all'?CASTK:[who]).forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('on'));
     if(who==='all'||/¡/.test(line[1]))CASTK.filter(k=>k!==who).forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('cheer'));
     const idx=who==='all'?2:CASTK.indexOf(who);
@@ -716,13 +721,23 @@ function runEpisode(s,ep){
     // la cuenta atrás empieza cuando termina de leerse la pregunta (o ya, sin voz)
     qtimer=setTimeout(tick,1000+(voiceOn&&auto?Math.max(2500,q.split(' ').length*380/speed):0));
   }
+  function think(line,auto){
+    const sec=line[2]||8;board={k:'think'};$('#epb').innerHTML=epBoard({k:'think',text:line[1],sec},s);
+    CASTK.forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('on'));
+    $('#epwho').textContent='Todas';$('#eptxt').textContent=line[1];$('#epbub').className='epi-bub c-all';$('#epbub').style.setProperty('--x','50%');
+    if(!auto) return;
+    const g=qgen;let left=sec;
+    say(line[1],'all',()=>{});
+    const tick=()=>{if(g!==qgen)return;left--;const c=$('#thk');if(c)c.textContent=left;if(left<=0){if(playing)show(i+1,true)}else qtimer=setTimeout(tick,1000)};
+    qtimer=setTimeout(tick,1000+(voiceOn?1800/speed:0));
+  }
   function finish(){stop();setPlay(false);
     const seen=Object.assign({},ST.dev['epi:seen']||{});if(!seen[ep.n]){seen[ep.n]=1;seen.u=Date.now();ST.dev['epi:seen']=seen;addXP(8);save()}
-    const nx=EPIS.eps.find(e=>e.n===ep.n+1);
-    $('#epb').innerHTML=`<div class="eb-title"><p>Capítulo ${ep.n} terminado</p><h2>¡Bien hecho!</h2><div class="row" style="justify-content:center;margin-top:16px">${nx?`<button class="btn dark" id="epnx">Capítulo ${nx.n}: ${esc(nx.t)}</button>`:''}<a class="btn" href="#/${s}/tests">Hacer tests</a></div></div>`;
+    const nx=list[list.indexOf(ep)+1];
+    $('#epb').innerHTML=`<div class="eb-title"><p>${esc(lab)} terminado</p><h2>¡Bien hecho!</h2><div class="row" style="justify-content:center;margin-top:16px">${nx?`<button class="btn dark" id="epnx">Siguiente: ${esc(nx.t)}</button>`:''}<a class="btn" href="#/${s}/${back}">Volver a la lista</a></div></div>`;
     CASTK.forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('on','cheer'));
-    $('#epwho').textContent='Todas';$('#eptxt').textContent=nx?'¡Uno menos! ¿Seguimos?':'¡Temario visto! Ahora a hacer preguntas, que es lo que fija.';
-    if(nx)$('#epnx').onclick=()=>runEpisode(s,nx);
+    $('#epwho').textContent='Todas';$('#eptxt').textContent=nx?'¡Uno menos! ¿Seguimos?':'¡Lo tienes todo visto! Ahora a hacer preguntas, que es lo que fija.';
+    if(nx)$('#epnx').onclick=()=>runEpisode(s,nx,list,back);
   }
   $('#epgo').onclick=()=>{$('#epstart').remove();setPlay(true);
     if(voiceOn){try{loadEpVoices();speechSynthesis.cancel()}catch(e){}}
@@ -737,15 +752,79 @@ function runEpisode(s,ep){
   // portada: muestra a las cinco
   $('#epb').innerHTML=epBoard(L[0][2],s);board=L[0][2];
 }
+/* ---- Casos prácticos convertidos en episodios ---- */
+const SRCNAME=x=>x==='Individual'?'la práctica individual':x==='Extra'?'la individual extra':/^P\d/.test(x)?'la práctica '+x.slice(1):x;
+function chunks(t,max){max=max||170;const out=[];
+  t=t.replace(/(^|\s)(\d+)\.\s/g,'$1$2) ').replace(/\.(?=º|ª|\d)/g,'\u2024');
+  const sents=t.replace(/\s+/g,' ').trim().match(/[^.!?;]+[.!?;]*[»"]?\s*/g)||[t];let cur='';
+  sents.forEach(se=>{se=se.trim();if(!se)return;
+    if(se.length>max){se.split(/,\s+(?![^()]*\))/).forEach((p,k,arr)=>{p=p+(k<arr.length-1?',':'');if((cur+' '+p).length>max&&cur){out.push(cur.trim());cur=p}else cur=(cur+' '+p).trim()})}
+    else if((cur+' '+se).length>max&&cur){out.push(cur.trim());cur=se}else cur=(cur+' '+se).trim()});
+  if(cur)out.push(cur.trim());
+  // último recurso: cortar por palabras si algo sigue siendo demasiado largo
+  return out.flatMap(c=>{if(c.length<=max+30)return [c];const w=c.split(' ');const r=[];let x='';w.forEach(v=>{if((x+' '+v).length>max&&x){r.push(x);x=v}else x=(x+' '+v).trim()});if(x)r.push(x);return r}).map(c=>c.replace(/\u2024/g,'.'))}
+const HOOKS={
+ tutoria:[['pau','¡Tutoría con familia! Café, sonrisa y guion bajo el brazo. Vamos allá.'],['alm','Tutoría: aquí se aprueba con un guion bien montado, como un cable bien crimpado.'],['bel','Tutoría: esto es como una carrera de fondo, se gana con estrategia, no con prisa.']],
+ aula:[['pau','Esto me pasó a mí el martes. Bueno, casi igual. Vamos a ver qué falla.'],['bel','Situación de aula. Calentamos y vamos a por ella.'],['alm','Situación de aula: como depurar una red, primero localizamos dónde falla.']],
+ diseno:[['raq','Diseñar una clase: mi parte favorita, esto es pura creatividad.'],['alm','Esto es como montar un PC: cada pieza en su sitio y todo encaja.']],
+ ama:[['mar','Caso de Amalia. Recordad el método: datos, lo que no podemos suponer, concepto con autor y actuación.'],['pau','Caso de Amalia. Aquí lo que puntúa es no inventarse nada. ¡Que yo me lo invento todo!']]};
+const ROLE={PROFESORA:'alm',PROFESOR:'alm','TUTORA':'alm',MADRE:'pau',PADRE:'pau',ALUMNO:'bel',ALUMNA:'bel',MÉDICO:'mar',PACIENTE:'bel'};
+function caseEpisode(it,k,amalia){
+  const L=[];const cat=amalia?'ama':it.cat;const hk=HOOKS[cat]||HOOKS.aula;const h=hk[k%hk.length];
+  const src=amalia?(it.tag||'Amalia'):(it.src||[]).flatMap(x=>x.split(' · ')).map(x=>x==='Individual'?'Individual':x==='Extra'?'Individual extra':x).join(' · ');
+  const ch=it.ch;
+  L.push([h[0],h[1],{k:'title',t:`${amalia?'Caso de Amalia':'Caso práctico'} · ${ch}% de que caiga`,s:it.title}]);
+  L.push(['mar',`Sale de ${amalia?'los casos de clase de Amalia':(it.src||[]).flatMap(x=>x.split(' · ')).map(SRCNAME).join(' y ')}. Le damos un ${ch} por ciento de que caiga: ${ch>=75?'atención máxima.':ch>=55?'merece mucho la pena.':'repásalo con calma.'}`]);
+  const qc=chunks(it.q,180);const board={k:'case',src:src,ch,text:it.q};
+  qc.forEach((c,j)=>L.push([j%2?'raq':'mar',c,j===0?board:null]));
+  L.push(['think','¿Qué harías tú? Piénsalo antes de verlo.',8]);
+  const esqB=!amalia&&it.esq&&JR.esq[it.esq]?Object.assign({},JR.esq[it.esq]):null;
+  if(esqB) L.push(['raq',`Os lo he dibujado: ${JR.esq[it.esq].t.toLowerCase()}.`,esqB.k==='matrix'?{k:'matrix',x:esqB.d.x,y:esqB.d.y,cells:esqB.d.cells}:{k:esqB.k,d:esqB.d}]);
+  const ans=amalia?it.model:it.ans;const rot=['alm','mar','bel','raq','pau'];let r=0;let lastH='';
+  ans.split('\n').map(x=>x.trim()).filter(Boolean).forEach(line=>{
+    const dm=line.match(/^([A-ZÁÉÍÓÚÑ]+):\s*(.*)$/);
+    if(dm&&ROLE[dm[1]]){ // diálogo actuado
+      let body=dm[2];const notes=[];body=body.replace(/\[([^\]]+)\]/g,(_,n)=>{notes.push(n);return ''}).trim();
+      const who=ROLE[dm[1]];const name=dm[1][0]+dm[1].slice(1).toLowerCase();
+      chunks(body,170).forEach((c,j)=>L.push([who,c,j===0&&lastH!=='dlg'?{k:'note',h:'Lo representamos',text:'Almudena hace de docente y Paula de familia. Escucha cómo suena una tutoría que puntúa.'}:null,'hace de '+name.toLowerCase()]));lastH='dlg';
+      notes.forEach(n=>L.push(['mar','Fíjate: '+n]));return;}
+    const hm=line.match(/^([A-ZÁÉÍÓÚÑ0-9 ()'.,/«»-]{3,}?)(?:\s*→\s*|:\s+|$)(.*)$/);
+    let head='',body=line;
+    if(hm&&hm[1].replace(/[^A-ZÁÉÍÓÚÑ]/g,'').length>=3&&hm[1]===hm[1].toUpperCase()){head=hm[1].trim();body=hm[2].trim()}
+    body=body.replace(/^•\s*/,'');
+    const who=rot[r++%rot.length];
+    const spokenHead=head?head.charAt(0)+head.slice(1).toLowerCase():'';
+    if(!body){lastH=head;L.push([who,spokenHead+'.',{k:'note',h:spokenHead,text:'…'}]);return}
+    const cs=chunks(body,170);
+    cs.forEach((c,j)=>L.push([j===0?who:rot[r++%rot.length],(j===0&&head?spokenHead+': ':'')+c,j===0?{k:'note',h:head?spokenHead:(lastH?lastH.charAt(0)+lastH.slice(1).toLowerCase():'La respuesta'),text:body}:null]));
+  });
+  const why=amalia?it.check:it.why;
+  if(why&&why.length){L.push(['mar','¿Por qué puntúa esto? Por lo que hay que nombrar en el examen.',{k:'list',d:why.slice(0,4).map((w,j)=>[String(j+1),w])}]);
+    why.slice(0,amalia?5:4).forEach((w,j)=>chunks(w,170).forEach(c=>L.push([['alm','bel','raq','pau'][j%4],c])));}
+  if(it.errs&&it.errs.length){L.push(['pau','Y ojo, que esto es lo que se quedó cojo en las prácticas.']);it.errs.forEach(e=>chunks(e,170).forEach(c=>L.push(['pau',c])));}
+  if(it.truco){L.push(['raq','Truco para recordarlo: '+it.truco,{k:'tip',text:it.truco}])}
+  L.push([['bel','pau','alm'][k%3],ch>=70?'¡Caso resuelto! Este es de los que más pueden caer, así que repásalo una vez más.':'¡Caso resuelto! A por el siguiente.']);
+  return {n:(amalia?'a-':'c-')+it.id,lab:(amalia?'Caso de Amalia ':'Caso ')+(k+1),t:it.title,sub:src,ch,lines:L};
+}
+let CASE_EPS=null,AMA_EPS=null;
+function caseEps(){if(!CASE_EPS)CASE_EPS=(JR?JR.items:[]).filter(x=>['tutoria','aula','diseno'].includes(x.cat)).slice().sort((a,b)=>b.ch-a.ch).map((it,k)=>caseEpisode(it,k,false));return CASE_EPS}
+function amaEps(){if(!AMA_EPS)AMA_EPS=(window.AMA?AMA.cases:[]).slice().sort((a,b)=>b.ch-a.ch).map((it,k)=>caseEpisode(it,k,true));return AMA_EPS}
+const epMin=e=>Math.max(1,Math.round(e.lines.reduce((a,l)=>a+(l[0]==='quiz'?14:l[0]==='think'?10:String(l[1]).split(' ').length/2.5+1.2),0)/60));
+function caseTiles(list,seenE){return `<div class="vgrid">${list.map(e=>`<button class="tile epi-tile" data-cep="${e.n}"><span class="row" style="gap:6px"><span class="pill ink">${e.ch}% de que caiga</span>${seenE[e.n]?'<span class="pill">Visto</span>':''}</span><span class="t">${esc(e.t)}</span><span class="n">${esc(e.sub)} · unos ${epMin(e)} min</span></button>`).join('')}</div>`}
 function tabVideos(s){
   if(!vidsOpen()) return `<div class="box vlock" style="max-width:520px"><h3 style="margin-top:0">Vídeos protegidos</h3>
    <p style="margin-top:0">Escribe la contraseña de los vídeos. Este dispositivo la recordará.</p>
    <form id="vf" class="row" style="gap:10px;align-items:flex-end"><label class="field" style="flex:1;margin:0"><span>Contraseña</span><input id="vpw" type="password" inputmode="numeric" autocomplete="off" required></label><button class="btn dark" type="submit">Ver vídeos</button></form>
    <p class="tip warn" id="vbad" hidden role="alert">Esa no es.</p></div>`;
   const seenE=ST.dev['epi:seen']||{},seen=ST.dev['vid:seen']||{};
+  if(s==='ama') return `<section class="epi-hero"><div class="epi-hero-cast">${CASTK.map(k=>`<figure class="cm mini">${avatar(k)}<figcaption>${esc(EPIS.cast[k].name)}</figcaption></figure>`).join('')}</div>
+    <div><h2>Los casos de Amalia, resueltos en voz alta</h2><p>Ordenados por la probabilidad de que caigan. Cada uno: el caso, una pausa para pensar, la resolución con datos, concepto y autor, y qué hacer.</p></div></section>
+   <div class="sec"><h2>Casos en vídeo</h2></div>${caseTiles(amaEps(),seenE)}`;
   return `<section class="epi-hero"><div class="epi-hero-cast">${CASTK.map(k=>`<figure class="cm mini">${avatar(k)}<figcaption>${esc(EPIS.cast[k].name)}</figcaption></figure>`).join('')}</div>
     <div><h2>Paula, Almudena, Raquel, María y Belén te explican el temario</h2><p>Siete capítulos cortos, uno por tema, con voz, pizarras dibujadas por Raquel y una pregunta tipo examen en cada uno. Mejor en horizontal y con sonido.</p></div></section>
    <div class="vgrid" style="margin-top:20px">${EPIS.eps.map(e=>`<button class="tile epi-tile" data-ep="${e.n}"><span class="row" style="gap:6px"><span class="pill">Capítulo ${e.n}</span>${seenE[e.n]?'<span class="pill ink">Visto</span>':''}</span><span class="t">${esc(e.t)}</span><span class="n">${esc(e.sub)} · ${e.lines.length} escenas · unos ${Math.round(e.lines.reduce((a,l)=>a+(l[0]==='quiz'?14:l[1].split(' ').length/2.5+1.2),0)/60)} min</span></button>`).join('')}</div>
+   <div class="sec"><h2>Casos prácticos en vídeo</h2><span class="small muted">Ordenados por probabilidad de que caigan</span></div>
+   ${caseTiles(caseEps(),seenE)}
    <details class="box" style="margin-top:24px"><summary><b>Versión pizarra sin voz (MP4 para descargar)</b></summary>
    <div class="vgrid" style="margin-top:16px">${VIDS.map(v=>`<article class="vcard"><div class="vwrap"><video controls preload="none" playsinline poster="videos/psico-tema${v.n}.jpg" data-n="${v.n}"><source src="videos/psico-tema${v.n}.mp4" type="video/mp4"></video></div>
     <div class="vmeta"><span class="pill">Tema ${v.n}</span><span class="small muted">${mmss(v.d)}</span>${seen[v.n]?'<span class="pill ink">Visto</span>':''}</div><h3>${esc(v.t)}</h3></article>`).join('')}</div></details>`;
@@ -754,6 +833,8 @@ function bindVideos(s){
   const f=$('#vf');
   if(f){$('#vpw').focus();f.onsubmit=e=>{e.preventDefault();if(fnv(norm($('#vpw').value))===VHASH){try{localStorage.setItem(VKEY,VHASH)}catch(e){};render()}else $('#vbad').hidden=false};return}
   document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>runEpisode(s,EPIS.eps.find(e=>e.n===+b.dataset.ep)));
+  const cl=s==='ama'?amaEps():caseEps();
+  document.querySelectorAll('[data-cep]').forEach(b=>b.onclick=()=>runEpisode(s,cl.find(e=>e.n===b.dataset.cep),cl,'videos'));
   document.querySelectorAll('video[data-n]').forEach(vd=>{
     vd.onplay=()=>document.querySelectorAll('video[data-n]').forEach(o=>{if(o!==vd)o.pause()});
     vd.onended=()=>{const m=Object.assign({},(ST.dev['vid:seen']||{}));if(!m[vd.dataset.n]){m[vd.dataset.n]=1;m.u=Date.now();ST.dev['vid:seen']=m;addXP(5);save()}};});
@@ -962,5 +1043,5 @@ function renderLock(err){
   $('#lf').onsubmit=e=>{e.preventDefault();if(fnv(norm(i.value))===PASS_H){try{localStorage.setItem(LOCK,PASS_H)}catch(e){};boot()}else renderLock(true)};
 }
 if(unlocked()) boot(); else renderLock();
-window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS};
+window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS,caseEps:()=>caseEps(),amaEps:()=>amaEps()};
 })();
