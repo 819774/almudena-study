@@ -433,3 +433,71 @@ details.ans[open] summary::before{content:"− "}
 .jr-sol .jr-from{margin:12px 14px 14px}
 .jr-ans b.lab{background:var(--yellow);padding:0 4px;border-radius:4px}
 .modal.lock{background:var(--yellow)}
+
+/* ===== Vídeos resumen ===== */
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:20px}
+.vcard{background:#fff;border:var(--b);border-radius:var(--r-big);box-shadow:var(--shadow);padding:14px 16px 18px}
+.vwrap{border:3px solid #000;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.vwrap video{width:100%;height:100%;display:block}
+.vmeta{display:flex;gap:8px;align-items:center;margin-top:12px}
+.vcard h3{margin:8px 0 4px}
+
+/* ===== Episodios con personajes ===== */
+.epi{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:10px;background:var(--yellow);border:5px solid #000;border-radius:28px;box-shadow:10px 10px 0 #000;padding:14px 16px;max-width:1180px;margin:0 auto;min-height:min(86vh,760px);overflow:hidden}
+.epi:fullscreen{border-radius:0;max-width:none;min-height:100vh;box-shadow:none;border:0;padding:20px 28px}
+.epi-top{display:flex;align-items:center;gap:12px}
+.epi-top b{flex:1;font-family:var(--display,inherit)}
+.epi-board{background:#fff;border:4px solid #000;border-radius:22px;box-shadow:6px 6px 0 #000;padding:18px 22px;display:flex;flex-direction:column;justify-content:center;min-height:200px;overflow:auto}
+.epi-board.pop{animation:epPop .35s ease-out}
+@keyframes epPop{from{transform:scale(.97);opacity:.3}to{transform:none;opacity:1}}
+.eb-title{text-align:center}.eb-title p{margin:0;font-weight:800}.eb-title h2{margin:6px 0 0;font-size:clamp(1.6rem,3.6vw,2.8rem);line-height:1.05}
+.eb-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch}
+.eb-vs>div{border:3px solid #000;border-radius:16px;padding:14px 16px;background:#FFF5FA}
+.eb-vs>div.dark{background:#000;color:var(--yellow)}
+.eb-vs h3{margin:0 0 6px;font-size:clamp(1.1rem,2.2vw,1.6rem)}.eb-vs p{margin:0;font-size:clamp(1rem,1.8vw,1.25rem)}
+.eb-x{align-self:center;width:52px;height:52px;border-radius:50%;background:var(--yellow);border:3px solid #000;display:grid;place-content:center;font-weight:900}
+.eb-trick .tiles{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.eb-trick .lt{width:clamp(110px,18%,170px);border:3px solid #000;border-radius:16px;padding:10px;text-align:center;background:var(--c);--c:#FF4FA0;box-shadow:4px 4px 0 #000;animation:epPop .4s both;animation-delay:calc(var(--i)*.25s)}
+.eb-trick .lt:nth-child(2){--c:#00B4FF}.eb-trick .lt:nth-child(3){--c:#5BD32F}.eb-trick .lt:nth-child(4){--c:#FFE600}
+.eb-trick .lt b{display:block;font-size:clamp(2.2rem,5vw,3.6rem);font-family:var(--display,inherit);line-height:1}
+.eb-trick .lt span{font-weight:700;font-size:.95rem}
+.eb-list{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:n}
+.eb-list li{border:3px solid #000;border-radius:14px;padding:10px 14px;font-size:clamp(1rem,1.9vw,1.25rem);background:#fff;box-shadow:4px 4px 0 #000}
+.eb-list li:nth-child(1){background:#FFE1EF}.eb-list li:nth-child(2){background:#DDF4FF}.eb-list li:nth-child(3){background:#E5F9DC}
+.eb-dg .dg-steps .st b{font-size:1.05rem}
+.eb-quiz h3{margin:4px 0 12px;font-size:clamp(1.15rem,2.4vw,1.6rem)}
+.eb-quiz .cd{display:inline-grid;place-content:center;width:34px;height:34px;border-radius:50%;background:#000;color:var(--yellow);margin-left:8px}
+.eb-quiz .opts{display:grid;gap:8px}
+.epi-bub{position:relative;background:#fff;border:3px solid #000;border-radius:18px;padding:10px 16px;min-height:72px;box-shadow:4px 4px 0 #000}
+.epi-bub::after{content:"";position:absolute;bottom:-14px;left:calc(var(--x,50%) - 12px);width:22px;height:22px;background:#fff;border-right:3px solid #000;border-bottom:3px solid #000;transform:rotate(45deg);transition:left .25s}
+.epi-bub .who{font-weight:900;font-size:.85rem;padding:2px 10px;border-radius:999px;border:2px solid #000;background:var(--wc,#FFE600)}
+.epi-bub p{margin:6px 0 0;font-size:clamp(1.02rem,2vw,1.3rem);line-height:1.4}
+.c-pau{--wc:#FF7A00}.c-alm{--wc:#FFE600}.c-raq{--wc:#FF6B6B}.c-mar{--wc:#B79CFF}.c-bel{--wc:#5BD32F}
+.epi-cast{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:end;padding-top:6px}
+.cm{margin:0;text-align:center;transition:transform .25s}
+.cm .ava{width:min(100%,118px);height:auto;display:block;margin:0 auto;filter:saturate(.75) opacity(.85);transition:filter .25s}
+.cm figcaption{font-weight:800;font-size:.85rem}
+.cm.on{transform:translateY(-10px) scale(1.06)}.cm.on .ava{filter:none}
+.cm.cheer{animation:epJump .5s ease-in-out 2}
+@keyframes epJump{50%{transform:translateY(-12px)}}
+.cm .mouth{transform-origin:60px 84px;transform-box:view-box}
+.cm.talk .mouth{animation:epTalk .22s infinite alternate}
+@keyframes epTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.25)}}
+.cm .eyes{transform-origin:60px 66px;transform-box:view-box;animation:epBlink 4.5s infinite}
+@keyframes epBlink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.epi-ctrl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.epi-start{position:absolute;inset:0;background:rgba(255,230,0,.92);display:grid;place-content:center;text-align:center;z-index:5;padding:20px}
+.epi-start h2{font-size:clamp(2rem,5vw,3.4rem);margin:4px 0}
+.epi-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:center;background:#fff;border:var(--b);border-radius:var(--r-big);box-shadow:var(--shadow);padding:18px 22px}
+.epi-hero h2{margin:0 0 8px;line-height:1.1}.epi-hero p{margin:0}
+.epi-hero-cast{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.cm.mini .ava{filter:none}
+.epi-tile .t{font-size:1.3rem}
+@media (prefers-reduced-motion:reduce){.cm.talk .mouth,.cm.cheer,.cm .eyes,.epi-board.pop,.eb-trick .lt{animation:none}}
+@media (max-width:820px){
+  .epi{min-height:auto;padding:10px;border-width:4px;box-shadow:6px 6px 0 #000;margin-bottom:90px}
+  .epi-board{min-height:180px;padding:12px}
+  .eb-vs{grid-template-columns:1fr}.eb-x{justify-self:center;width:40px;height:40px}
+  .epi-hero{grid-template-columns:minmax(0,1fr)}
+  .cm figcaption{font-size:.7rem}
+}

@@ -370,7 +370,7 @@ document.addEventListener('keydown',e=>{if(VIEW&&VIEW.key&&!/INPUT|TEXTAREA|SELE
 /* ================= ASIGNATURA ================= */
 function viewSubject(s,tab){
   const S=SUBJ[s];const d=daysLeft(s);
-  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
+  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='psi'?[['videos','Vídeos con las chicas']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
   if(!tabs.find(t=>t[0]===tab)) tab='tarjetas';
   const partSel=s==='sfpg'?`<div class="chips" role="group" aria-label="Parte" style="margin-top:14px">${[['joel','Parte de Joel'],['ariana','Parte de Ariana'],['junto','Las dos juntas']].map(([k,l])=>`<button class="chip" data-mode="${k}" aria-pressed="${ST.sfpgMode===k}">${l}</button>`).join('')}</div>`:'';
   const col=s==='sfpg'?(ST.sfpgMode==='joel'?'var(--joel)':ST.sfpgMode==='ariana'?'var(--ariana)':S.c):S.c;
@@ -385,6 +385,7 @@ function viewSubject(s,tab){
   if(tab==='casos') body=tabCasos();
   if(tab==='esquemas') body=tabEsquemas(s);
   if(tab==='practicas') body=tabJR(s);
+  if(tab==='videos') body=tabVideos(s);
   mount(shell(s,`<header class="subhead" style="--c:${col}"><h1>${esc(S.name)}</h1>
    <div class="meta"><span class="pill ink">${d<0?'Examen hecho':d===0?'Examen hoy':d===1?'Examen mañana, 9:00':`Examen en ${d} días`}</span><span class="pill">${new Date(S.date).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span><span class="pill">Dominio ${mastery(s)}%</span></div>
    <p style="margin:12px 0 0;max-width:60ch">${examInfo}</p>${partSel}</header>
@@ -522,6 +523,7 @@ function bindTab(s,tab){
     document.querySelectorAll('[data-devp]').forEach(b=>b.onclick=()=>runDev(s,DEV.pce.find(d=>d.id===b.dataset.devp),'posibles'));
   }
   if(tab==='practicas') bindJR(s);
+  if(tab==='videos') bindVideos(s);
   if(tab==='esquemas') document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{const el=document.getElementById(b.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})});
 }
 
@@ -592,6 +594,169 @@ function bindJR(s){
     const done=JR.items.filter(jrDone).length;const pr=document.querySelector('.jr-prog');if(pr)pr.innerHTML=`<div class="bar" style="--c:#000"><i style="width:${done/JR.items.length*100}%"></i></div><span><b>${done}</b> de ${JR.items.length} dominadas${done>=JR.items.length?' · ¡todas! 🎉':done>=JR.items.length/2?' · ya llevas más de la mitad':''}</span>`;
     if(!was&&done%5===0)toast(['¡Vas como un tiro!','Juan Ramón estaría orgulloso','Otra más en la saca','Eso ya no te lo quita nadie'][done/5%4|0]);});
   $('#jrtest').onclick=()=>{const t=TESTS.psi.find(x=>x.id==='psi-jr');runQuiz(s,t.title,shuffle(t.qs),'practicas')};
+}
+
+/* ---- Vídeos resumen (Psico) con contraseña propia ---- */
+const VIDS=[{"n": 1, "t": "Motivación", "sub": "Por qué estudia (o no) tu alumnado", "d": 164}, {"n": 2, "t": "Gestión del aula", "sub": "Tiempos, conducta y mínima intervención", "d": 174}, {"n": 3, "t": "Comunicación", "sub": "Hablar con familias y alumnado", "d": 134}, {"n": 4, "t": "Instrucción explícita", "sub": "Enseñar paso a paso para que todo el mundo aprenda", "d": 153}, {"n": 5, "t": "Aprendizaje y memoria", "sub": "Lo que parece que funciona y lo que funciona", "d": 119}, {"n": 6, "t": "Constructivismo", "sub": "El conocimiento se construye, no se transmite", "d": 143}, {"n": 7, "t": "Adolescencia", "sub": "Cerebro, identidad y moral", "d": 142}];
+const VKEY='almstudy:vids',VHASH='50ttw8';
+const vidsOpen=()=>{try{return localStorage.getItem(VKEY)===VHASH}catch(e){return false}};
+const mmss=d=>Math.floor(d/60)+':'+String(d%60).padStart(2,'0');
+/* ---- Episodios con personajes y voz ---- */
+const EPIS=window.EPIS||{cast:{},eps:[]};
+const CASTK=['pau','alm','raq','mar','bel'];
+function avatar(k){
+  const sk={pau:'#F2C7A5',alm:'#F5D0B5',raq:'#E9B48F',mar:'#F3CDB0',bel:'#D9A27E'}[k];
+  const st='stroke="#000" stroke-width="3" stroke-linejoin="round"';
+  const head=`<circle cx="60" cy="68" r="32" fill="${sk}" ${st}/>`;
+  const eyes=`<g class="eyes"><ellipse cx="48" cy="66" rx="3.6" ry="4.6"/><ellipse cx="72" cy="66" rx="3.6" ry="4.6"/></g><circle cx="42" cy="78" r="5" fill="#FF8FB8" opacity=".55"/><circle cx="78" cy="78" r="5" fill="#FF8FB8" opacity=".55"/>`;
+  const mouth=(c)=>`<g class="mouth"><path d="M50 82 Q60 ${k==='pau'?94:90} 70 82 Z" fill="${c||'#7A1F2B'}" stroke="#000" stroke-width="2.5"/></g>`;
+  const neck=`<rect x="52" y="96" width="16" height="12" fill="${sk}" ${st}/>`;
+  let back='',body='',front='',top='';
+  if(k==='pau'){ back=[[30,44],[44,30],[62,26],[80,30],[92,46],[28,64],[94,64],[26,84],[96,84]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="15" fill="#4A2A1A" ${st}/>`).join('');
+    body=`<path d="M22 160 Q24 110 60 106 Q96 110 98 160 Z" fill="#FF7A00" ${st}/>`;
+    front=`<g transform="translate(60 134)"><circle r="11" fill="#fff" ${st}/><circle r="4" fill="#FF7A00" stroke="#000" stroke-width="2"/>${[0,60,120,180,240,300].map(a=>`<rect x="-3" y="-17" width="6" height="7" fill="#fff" stroke="#000" stroke-width="2" transform="rotate(${a})"/>`).join('')}</g>`;
+    top=[[38,40],[56,34],[76,38]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="11" fill="#4A2A1A" stroke="#000" stroke-width="3"/>`).join('');}
+  if(k==='alm'){ back=`<path d="M26 70 Q24 30 60 30 Q96 30 94 70 L98 124 L22 124 Z" fill="#6B3F22" ${st}/>`;
+    body=`<path d="M22 160 Q24 110 60 106 Q96 110 98 160 Z" fill="#111" ${st}/><text x="60" y="142" text-anchor="middle" font-family="Archivo Black,Arial" font-size="15" fill="#FFE600">&lt;/&gt;</text>`;
+    top=`<path d="M28 62 Q36 34 60 34 Q84 34 92 62 Q74 50 60 52 Q44 52 28 62 Z" fill="#6B3F22" ${st}/>`;
+    const cols=['#FF2E2E','#FFE600','#2E7BFF','#5BD32F','#FF8A00','#fff','#2E7BFF','#FF2E2E','#5BD32F'];
+    front=`<g transform="translate(84 118) rotate(-12)"><rect x="-2" y="-2" width="34" height="34" rx="4" fill="#000"/>${cols.map((c,i)=>`<rect x="${(i%3)*10+1}" y="${Math.floor(i/3)*10+1}" width="9" height="9" rx="1.5" fill="${c}"/>`).join('')}</g><circle cx="82" cy="146" r="7" fill="${sk}" ${st}/>`;}
+  if(k==='raq'){ back=`<path d="M26 72 Q24 34 60 34 Q96 34 94 72 L94 100 Q78 104 76 92 L44 92 Q42 104 26 100 Z" fill="#A0412D" ${st}/>`;
+    body=`<path d="M22 160 Q24 110 60 106 Q96 110 98 160 Z" fill="#fff" ${st}/><circle cx="44" cy="132" r="5" fill="#FF4FA0"/><circle cx="72" cy="140" r="6" fill="#00B4FF"/><circle cx="60" cy="124" r="4" fill="#FFE600" stroke="#000" stroke-width="1.5"/><circle cx="80" cy="124" r="3.5" fill="#5BD32F"/>`;
+    top=`<path d="M30 58 Q40 40 60 40 Q80 40 90 58 Q76 50 60 50 Q44 50 30 58 Z" fill="#A0412D" ${st}/><ellipse cx="54" cy="36" rx="30" ry="11" fill="#E02E2E" ${st} transform="rotate(-10 54 36)"/><circle cx="52" cy="24" r="4" fill="#E02E2E" ${st}/>`;
+    front=`<g transform="translate(92 120) rotate(30)"><rect x="-3" y="-30" width="6" height="34" fill="#C9874A" stroke="#000" stroke-width="2.5"/><path d="M-4 -30 Q0 -44 4 -30 Z" fill="#FF4FA0" stroke="#000" stroke-width="2.5"/></g>`;}
+  if(k==='mar'){ back=`<circle cx="60" cy="30" r="16" fill="#2B1B17" ${st}/><path d="M28 70 Q26 38 60 38 Q94 38 92 70 L90 84 L30 84 Z" fill="#2B1B17" ${st}/>`;
+    body=`<path d="M22 160 Q24 110 60 106 Q96 110 98 160 Z" fill="#8B5CFF" ${st}/><path d="M48 108 L60 134 L72 108 Z" fill="#fff" ${st}/><rect x="70" y="128" width="28" height="22" rx="2" fill="#FFE600" ${st}/><text x="84" y="143" text-anchor="middle" font-family="Inter,Arial" font-weight="800" font-size="8">TESIS</text>`;
+    top=`<path d="M30 60 Q38 42 60 42 Q82 42 90 60 Q72 52 60 54 Q46 54 30 60 Z" fill="#2B1B17" ${st}/><g fill="none" stroke="#000" stroke-width="2.5"><circle cx="48" cy="66" r="9"/><circle cx="72" cy="66" r="9"/><path d="M57 66 H63"/></g><circle cx="29" cy="80" r="3.5" fill="#FFC83D" stroke="#000" stroke-width="1.5"/><circle cx="91" cy="80" r="3.5" fill="#FFC83D" stroke="#000" stroke-width="1.5"/>`;}
+  if(k==='bel'){ back=`<path d="M86 50 Q112 56 106 104 Q100 82 88 76 Z" fill="#E8B44A" ${st}/><path d="M28 68 Q26 36 60 36 Q94 36 92 68 Z" fill="#E8B44A" ${st}/>`;
+    body=`<path d="M22 160 Q24 110 60 106 Q96 110 98 160 Z" fill="#5BD32F" ${st}/><path d="M46 106 L60 128 L74 106" fill="none" stroke="#000" stroke-width="3"/><circle cx="60" cy="134" r="9" fill="#FFC83D" ${st}/><text x="60" y="138" text-anchor="middle" font-family="Archivo Black,Arial" font-size="10">1</text>`;
+    top=`<path d="M30 56 Q40 40 60 40 Q80 40 90 56 L90 64 Q60 52 30 64 Z" fill="#E8B44A" ${st}/><path d="M27 54 Q60 42 93 54 L93 62 Q60 50 27 62 Z" fill="#00B4FF" ${st}/>`;}
+  return `<svg viewBox="0 0 120 160" class="ava" aria-hidden="true">${back}${body}${neck}${head}${top}${eyes}${mouth(k==='mar'?'#D0183A':0)}${front}</svg>`;
+}
+function epBoard(b,s){
+  if(!b) return '';
+  const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  if(b.k==='title') return `<div class="eb-title"><p>${esc(b.t)}</p><h2>${esc(b.s)}</h2></div>`;
+  if(b.k==='vs') return `<div class="eb-vs"><div><h3>${esc(b.a[0])}</h3><p>${esc(b.a[1])}</p></div><span class="eb-x">vs</span><div class="dark"><h3>${esc(b.b[0])}</h3><p>${esc(b.b[1])}</p></div></div>`;
+  if(b.k==='trick') return `<div class="eb-trick"><p class="small">Truco para memorizar</p><div class="tiles">${b.l.map((l,i)=>`<div class="lt" style="--i:${i}"><b>${esc(l)}</b><span>${esc(b.m[i])}</span></div>`).join('')}</div></div>`;
+  if(b.k==='list') return `<ol class="eb-list">${b.d.map(([h,t])=>`<li><b>${esc(h)}</b>${t?` <span>${esc(t)}</span>`:''}</li>`).join('')}</ol>`;
+  if(b.k==='matrix') return `<div class="eb-dg">${diagram({k:'matrix',d:{x:b.x,y:b.y,cells:b.cells}},s)}</div>`;
+  return `<div class="eb-dg">${diagram({k:b.k,d:b.d},s)}</div>`;
+}
+let epVoices=[];
+function loadEpVoices(){try{const all=speechSynthesis.getVoices();epVoices=all.filter(v=>/^es(-|_|$)/i.test(v.lang)).sort((a,b)=>(/es-ES/i.test(b.lang)-/es-ES/i.test(a.lang))||(b.localService-a.localService))}catch(e){epVoices=[]}}
+if('speechSynthesis' in window){loadEpVoices();try{speechSynthesis.onvoiceschanged=loadEpVoices}catch(e){}}
+function runEpisode(s,ep){
+  VIEW={busy:true};const C=EPIS.cast;const L=ep.lines;let i=0,playing=false,token=0,timer=null,qtimer=null,qgen=0,board=null,speed=+(ST.epSpeed||1);
+  let voiceOn=('speechSynthesis' in window)&&ST.epVoice!==false;
+  const hasTTS='speechSynthesis' in window;
+  mount(shell(s,`<div class="epi" id="epi">
+   <div class="epi-top"><a class="btn" href="#/${s}/videos" id="epx">Salir</a><b>Capítulo ${ep.n} · ${esc(ep.t)}</b><span class="small" id="epc"></span><button class="btn" id="epfs" title="Pantalla completa">⛶</button></div>
+   <div class="epi-board" id="epb"></div>
+   <div class="epi-bub" id="epbub"><span class="who" id="epwho"></span><p id="eptxt"></p></div>
+   <div class="epi-cast">${CASTK.map(k=>`<figure class="cm" data-k="${k}">${avatar(k)}<figcaption>${esc(C[k].name)}</figcaption></figure>`).join('')}</div>
+   <div class="epi-ctrl"><button class="btn" id="epprev" aria-label="Anterior">◀◀</button><button class="btn dark" id="epplay">▶ Play</button><button class="btn" id="epnext" aria-label="Siguiente">▶▶</button>
+    <button class="btn" id="epvoice" ${hasTTS?'':'disabled'}>${voiceOn?'Voz: sí':'Voz: no'}</button><button class="btn" id="epspd">${speed}×</button></div>
+   <div class="epi-start" id="epstart"><div><p class="small">Capítulo ${ep.n}</p><h2>${esc(ep.t)}</h2><p>${esc(ep.sub)}</p><button class="btn dark big" id="epgo">▶ Empezar</button>
+    ${hasTTS?'':'<p class="small">Este navegador no puede leer en voz alta: verás los bocadillos con subtítulos.</p>'}</div></div>
+  </div>`));
+  const stage=$('#epi');
+  const stop=()=>{token++;qgen++;clearTimeout(timer);clearTimeout(qtimer);try{speechSynthesis.cancel()}catch(e){};document.querySelectorAll('.cm').forEach(c=>c.classList.remove('talk'))};
+  VIEW.cleanup=()=>{stop()};
+  const setPlay=p=>{playing=p;$('#epplay').textContent=p?'❚❚ Pausa':'▶ Play'};
+  const clean=t=>t.replace(/\*\*/g,'').replace(/[«»]/g,'');
+  function say(text,who,cb){
+    const my=++token;clearTimeout(timer);
+    const words=clean(text).split(/\s+/).length;const est=Math.max(2.4,words/2.5+0.8)/speed;
+    const t0=Date.now();
+    // Si la voz termina sospechosamente rápido (navegador sin voces), se respeta el tiempo de lectura.
+    const done=()=>{if(my!==token)return;clearTimeout(timer);const left=Math.max(0,est*1000*0.75-(Date.now()-t0));
+      timer=setTimeout(()=>{if(my!==token)return;document.querySelectorAll('.cm').forEach(c=>c.classList.remove('talk'));timer=setTimeout(()=>{if(my===token&&playing)cb()},450/speed)},left)};
+    const ws=who==='all'?CASTK:[who];ws.forEach(k=>{const el=document.querySelector(`.cm[data-k="${k}"]`);if(el)el.classList.add('talk')});
+    if(voiceOn){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(clean(text));const vk=who==='all'?'pau':who;const vc=C[vk].voice;
+      u.lang='es-ES';if(epVoices.length)u.voice=epVoices[CASTK.indexOf(vk)%epVoices.length];u.pitch=vc.pitch;u.rate=Math.min(2,vc.rate*speed);
+      u.onend=done;u.onerror=done;speechSynthesis.speak(u);timer=setTimeout(done,est*2600+3000);return}catch(e){}}
+    timer=setTimeout(done,est*1000);
+  }
+  function show(k,auto){
+    stop();i=Math.max(0,Math.min(k,L.length));
+    if(i>=L.length) return finish();
+    $('#epc').textContent=`${i+1}/${L.length}`;
+    // pizarra vigente: la última definida hasta esta línea
+    let b=null;for(let j=0;j<=i;j++){const l=L[j];if(l[0]!=='quiz'&&l[2])b=l[2]}
+    const line=L[i];
+    document.querySelectorAll('.cm').forEach(c=>c.classList.remove('on','cheer'));
+    if(line[0]==='quiz') return quiz(line,auto);
+    if(b!==board){board=b;const el=$('#epb');el.innerHTML=epBoard(b,s);el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
+    const who=line[0];const name=who==='all'?'Todas':C[who].name;
+    (who==='all'?CASTK:[who]).forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('on'));
+    if(who==='all'||/¡/.test(line[1]))CASTK.filter(k=>k!==who).forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('cheer'));
+    const idx=who==='all'?2:CASTK.indexOf(who);
+    const bub=$('#epbub');bub.style.setProperty('--x',((idx+.5)/CASTK.length*100)+'%');bub.className='epi-bub c-'+(who==='all'?'all':who);
+    $('#epwho').textContent=name;$('#eptxt').innerHTML=esc(line[1]).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+    if(auto) say(line[1],who,()=>show(i+1,true));
+  }
+  function quiz(line,auto){
+    const [_,q,opts,ans,who,expl]=line;board='quiz';let picked=null,left=6;
+    const el=$('#epb');
+    const draw=(rev)=>{el.innerHTML=`<div class="eb-quiz"><p class="small">¿Te lo sabes? ${rev?'':`<b class="cd">${left}</b>`}</p><h3>${esc(q)}</h3><div class="opts">${opts.map((o,k)=>`<button class="opt ${rev&&k===ans?'right':''} ${rev&&k===picked&&k!==ans?'wrong':''}" data-o="${k}" ${rev?'disabled':''}><span class="L">${'abc'[k]}</span><span>${esc(o)}</span></button>`).join('')}</div></div>`;
+      el.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{picked=+b.dataset.o;reveal()})};
+    $('#epwho').textContent='Todas';$('#eptxt').textContent='¡Pausa! Contesta tú antes de que lo digamos.';$('#epbub').className='epi-bub c-all';$('#epbub').style.setProperty('--x','50%');
+    CASTK.forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('on'));
+    draw(false);
+    const g=qgen;let revd=false;
+    if(auto) say('¿Te lo sabes? '+q,'all',()=>{});
+    const tick=()=>{if(g!==qgen||revd)return;left--;const c=el.querySelector('.cd');if(c)c.textContent=left;if(left<=0)reveal();else qtimer=setTimeout(tick,1000)};
+    function reveal(){if(revd||g!==qgen)return;revd=true;stop();draw(true);
+      document.querySelectorAll('.cm').forEach(c=>c.classList.remove('on'));document.querySelector(`.cm[data-k="${who}"]`).classList.add('on');
+      if(picked===ans)CASTK.forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('cheer'));
+      const idx=CASTK.indexOf(who);$('#epbub').style.setProperty('--x',((idx+.5)/CASTK.length*100)+'%');$('#epbub').className='epi-bub c-'+who;
+      $('#epwho').textContent=C[who].name;const pre=picked===null?'':picked===ans?'¡Bien! ':'Casi. ';$('#eptxt').textContent=pre+expl;
+      if(playing) say(pre+expl,who,()=>show(i+1,true));}
+    // la cuenta atrás empieza cuando termina de leerse la pregunta (o ya, sin voz)
+    qtimer=setTimeout(tick,1000+(voiceOn&&auto?Math.max(2500,q.split(' ').length*380/speed):0));
+  }
+  function finish(){stop();setPlay(false);
+    const seen=Object.assign({},ST.dev['epi:seen']||{});if(!seen[ep.n]){seen[ep.n]=1;seen.u=Date.now();ST.dev['epi:seen']=seen;addXP(8);save()}
+    const nx=EPIS.eps.find(e=>e.n===ep.n+1);
+    $('#epb').innerHTML=`<div class="eb-title"><p>Capítulo ${ep.n} terminado</p><h2>¡Bien hecho!</h2><div class="row" style="justify-content:center;margin-top:16px">${nx?`<button class="btn dark" id="epnx">Capítulo ${nx.n}: ${esc(nx.t)}</button>`:''}<a class="btn" href="#/${s}/tests">Hacer tests</a></div></div>`;
+    CASTK.forEach(k=>document.querySelector(`.cm[data-k="${k}"]`).classList.add('on','cheer'));
+    $('#epwho').textContent='Todas';$('#eptxt').textContent=nx?'¡Uno menos! ¿Seguimos?':'¡Temario visto! Ahora a hacer preguntas, que es lo que fija.';
+    if(nx)$('#epnx').onclick=()=>runEpisode(s,nx);
+  }
+  $('#epgo').onclick=()=>{$('#epstart').remove();setPlay(true);
+    if(voiceOn){try{loadEpVoices();speechSynthesis.cancel()}catch(e){}}
+    show(0,true)};
+  $('#epplay').onclick=()=>{if(playing){setPlay(false);stop()}else{setPlay(true);show(i,true)}};
+  $('#epnext').onclick=()=>show(i+1,playing);
+  $('#epprev').onclick=()=>show(i-1,playing);
+  $('#epvoice').onclick=()=>{voiceOn=!voiceOn;ST.epVoice=voiceOn;save();$('#epvoice').textContent=voiceOn?'Voz: sí':'Voz: no';if(playing)show(i,true)};
+  $('#epspd').onclick=()=>{speed=speed>=1.25?0.85:speed<1?1:1.25;ST.epSpeed=speed;save();$('#epspd').textContent=speed+'×';if(playing)show(i,true)};
+  $('#epfs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():(stage.requestFullscreen||stage.webkitRequestFullscreen).call(stage)}catch(e){}};
+  VIEW.key=e=>{if($('#epstart'))return;if(e.key===' '){e.preventDefault();$('#epplay').click()}if(e.key==='ArrowRight')$('#epnext').click();if(e.key==='ArrowLeft')$('#epprev').click()};
+  // portada: muestra a las cinco
+  $('#epb').innerHTML=epBoard(L[0][2],s);board=L[0][2];
+}
+function tabVideos(s){
+  if(!vidsOpen()) return `<div class="box vlock" style="max-width:520px"><h3 style="margin-top:0">Vídeos protegidos</h3>
+   <p style="margin-top:0">Escribe la contraseña de los vídeos. Este dispositivo la recordará.</p>
+   <form id="vf" class="row" style="gap:10px;align-items:flex-end"><label class="field" style="flex:1;margin:0"><span>Contraseña</span><input id="vpw" type="password" inputmode="numeric" autocomplete="off" required></label><button class="btn dark" type="submit">Ver vídeos</button></form>
+   <p class="tip warn" id="vbad" hidden role="alert">Esa no es.</p></div>`;
+  const seenE=ST.dev['epi:seen']||{},seen=ST.dev['vid:seen']||{};
+  return `<section class="epi-hero"><div class="epi-hero-cast">${CASTK.map(k=>`<figure class="cm mini">${avatar(k)}<figcaption>${esc(EPIS.cast[k].name)}</figcaption></figure>`).join('')}</div>
+    <div><h2>Paula, Almudena, Raquel, María y Belén te explican el temario</h2><p>Siete capítulos cortos, uno por tema, con voz, pizarras dibujadas por Raquel y una pregunta tipo examen en cada uno. Mejor en horizontal y con sonido.</p></div></section>
+   <div class="vgrid" style="margin-top:20px">${EPIS.eps.map(e=>`<button class="tile epi-tile" data-ep="${e.n}"><span class="row" style="gap:6px"><span class="pill">Capítulo ${e.n}</span>${seenE[e.n]?'<span class="pill ink">Visto</span>':''}</span><span class="t">${esc(e.t)}</span><span class="n">${esc(e.sub)} · ${e.lines.length} escenas · unos ${Math.round(e.lines.reduce((a,l)=>a+(l[0]==='quiz'?14:l[1].split(' ').length/2.5+1.2),0)/60)} min</span></button>`).join('')}</div>
+   <details class="box" style="margin-top:24px"><summary><b>Versión pizarra sin voz (MP4 para descargar)</b></summary>
+   <div class="vgrid" style="margin-top:16px">${VIDS.map(v=>`<article class="vcard"><div class="vwrap"><video controls preload="none" playsinline poster="videos/psico-tema${v.n}.jpg" data-n="${v.n}"><source src="videos/psico-tema${v.n}.mp4" type="video/mp4"></video></div>
+    <div class="vmeta"><span class="pill">Tema ${v.n}</span><span class="small muted">${mmss(v.d)}</span>${seen[v.n]?'<span class="pill ink">Visto</span>':''}</div><h3>${esc(v.t)}</h3></article>`).join('')}</div></details>`;
+}
+function bindVideos(s){
+  const f=$('#vf');
+  if(f){$('#vpw').focus();f.onsubmit=e=>{e.preventDefault();if(fnv(norm($('#vpw').value))===VHASH){try{localStorage.setItem(VKEY,VHASH)}catch(e){};render()}else $('#vbad').hidden=false};return}
+  document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>runEpisode(s,EPIS.eps.find(e=>e.n===+b.dataset.ep)));
+  document.querySelectorAll('video[data-n]').forEach(vd=>{
+    vd.onplay=()=>document.querySelectorAll('video[data-n]').forEach(o=>{if(o!==vd)o.pause()});
+    vd.onended=()=>{const m=Object.assign({},(ST.dev['vid:seen']||{}));if(!m[vd.dataset.n]){m[vd.dataset.n]=1;m.u=Date.now();ST.dev['vid:seen']=m;addXP(5);save()}};});
 }
 
 /* ---- Tarjetas en bucle ---- */
