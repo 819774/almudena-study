@@ -18,11 +18,15 @@ const SUBJ={
         exam:{n:20,opts:4,pen:1/3,formula:'(aciertos − errores ÷ 3) ÷ nº preguntas × 10 (penalización supuesta)'}},
   psi:{id:'psi',code:'63200',short:'Psico',name:'Psicología del desarrollo y de la educación',date:'2026-12-18T09:00:00',c:'var(--psi)',
         exam:{n:22,opts:3,pen:0.5,formula:'(aciertos − errores × 0,5) ÷ 2,2'}},
-  ama:{id:'ama',code:'63200',short:'Amalia',name:'Psicología · parte de Amalia',date:'2026-12-18T09:00:00',c:'var(--ama)',
+  dci:{id:'dci',code:'',short:'Diseño',name:'Diseño curricular e instruccional',date:'2026-12-22T16:00:00',time:'16:00',c:'var(--dci)',
+        exam:{n:20,opts:4,pen:0,formula:'Simulacro de práctica sin penalización: los apuntes no dicen cómo es la parte tipo test; sí que hay preguntas de desarrollo (pestaña Desarrollo)'}},
+  ama:{id:'ama',code:'63200',short:'Amalia',name:'Psicología · parte de Amalia',date:'2026-12-22T16:00:00',time:'16:00',c:'var(--ama)',
         exam:{n:20,opts:4,pen:1/3,formula:'Cada error resta lo que vale una respuesta al azar: en verdadero/falso, 1 acierto; en test de 4, ⅓. Penalización supuesta (no viene en los apuntes)'}}
 };
 // tarjetas
-const CARDS={pce:[],psi:[],joel:[],ariana:[],ama:[]};
+const CARDS={pce:[],psi:[],joel:[],ariana:[],ama:[],dci:[]};
+const DCI=window.DCI||{cards:[],vf:{},mc:{},aplica:[],autores:[],leyes:[],dev:[],esq:[],cheat:[]};
+DCI.cards.forEach((c,i)=>CARDS.dci.push({id:'dci:c'+i,s:'dci',tag:c[0],f:c[1],b:c[2],x:c[3]}));
 const AMA=window.AMA||{cards:[],vf:{},mc:{},aplica:[],autores:[],cases:[],esq:[],cheat:[]};
 AMA.cards.forEach((c,i)=>CARDS.ama.push({id:'ama:c'+i,s:'ama',tag:c[0],f:c[1],b:c[2],x:c[3]}));
 PCE.cards.forEach((c,i)=>CARDS.pce.push({id:'pce:c'+i,s:'pce',tag:c.t,f:c.f,b:c.b,x:(EX.pce||[])[i]}));
@@ -31,7 +35,7 @@ PSI.official.forEach((c,i)=>CARDS.psi.push({id:'psi:o'+i,s:'psi',tag:'Examen ofi
 SF.joel.forEach((c,i)=>CARDS.joel.push({id:'sf:j'+i,s:'sfpg',part:'joel',tag:'Joel · '+c.t,f:c.f,b:c.b,x:(EX.joel||[])[i]}));
 SF.ariana.forEach((c,i)=>CARDS.ariana.push({id:'sf:a'+i,s:'sfpg',part:'ariana',tag:'Ariana · '+c.t,f:c.f,b:c.b,x:(EX.ariana||[])[i]}));
 // tests
-const TESTS={pce:[],psi:[],joel:[],ariana:[],ama:[]};
+const TESTS={pce:[],psi:[],joel:[],ariana:[],ama:[],dci:[]};
 const themes={T1:'Historia, currículum y autonomías',T2:'LOMLOE y enseñanzas',T3:'Centros y tutoría',T4:'Diversidad e inclusión',T5:'Metodologías y CDD',T6:'Evaluación'};
 Object.keys(themes).forEach(t=>{
   const qs=PCE.test.map((q,i)=>Object.assign({id:'pce:q'+i,s:'pce'},q)).filter(q=>q.t===t);
@@ -54,6 +58,12 @@ Object.entries(AMA.vf).forEach(([t,arr],k)=>TESTS.ama.push({id:'ama-vf'+k,title:
 Object.entries(AMA.mc).forEach(([t,arr],k)=>TESTS.ama.push({id:'ama-mc'+k,title:t,qs:mk(arr,'ama:mc'+k,'ama')}));
 if(AMA.aplica.length) TESTS.ama.push({id:'ama-ap',title:'¿Qué concepto explica esta situación?',qs:mk(AMA.aplica,'ama:ap','ama')});
 if(AMA.autores.length) TESTS.ama.push({id:'ama-au',title:'Autor ↔ concepto',qs:AMA.autores.map((r,i)=>{const o=shuffle(r[2]);return {id:'ama:au:'+i,s:'ama',q:'¿Qué autor o autora va con esto? '+r[0],o,a:o.indexOf(r[1]),e:r[0]+' → '+r[1]+'.'}})});
+Object.entries(DCI.vf).forEach(([t,arr],k)=>TESTS.dci.push({id:'dci-vf'+k,title:t,qs:arr.map((q,i)=>({id:'dci:vf'+k+':'+i,s:'dci',q:q[0],o:['Verdadero','Falso'],a:q[1]?0:1,e:q[2],vf:true}))}));
+Object.entries(DCI.mc).forEach(([t,arr],k)=>TESTS.dci.push({id:'dci-mc'+k,title:t,qs:mk(arr,'dci:mc'+k,'dci')}));
+if(DCI.aplica.length) TESTS.dci.push({id:'dci-ap',title:'¿Qué concepto es? (situaciones)',qs:mk(DCI.aplica,'dci:ap','dci')});
+const pairQ=(rows,pre,qtxt)=>rows.map((r,i)=>{const o=shuffle(r[2]);return {id:pre+i,s:'dci',q:qtxt+r[0],o,a:o.indexOf(r[1]),e:r[0]+' → '+r[1]+'.'}});
+if(DCI.autores.length) TESTS.dci.push({id:'dci-au',title:'Autor ↔ teoría',qs:pairQ(DCI.autores,'dci:au:','¿Qué autor o autora va con esto? ')});
+if(DCI.leyes.length) TESTS.dci.push({id:'dci-le',title:'Ley ↔ qué regula',qs:pairQ(DCI.leyes,'dci:le:','¿Qué norma regula esto? ')});
 if(XT.joel) TESTS.joel.push({id:'sf-xj',title:'Repaso de todo el temario de Joel',qs:mk(XT.joel,'sf:xj','sfpg','joel')});
 if(XT.ariana) TESTS.ariana.push({id:'sf-xa',title:'Repaso de todo el temario de Ariana',qs:mk(XT.ariana,'sf:xa','sfpg','ariana')});
 const allQ=k=>TESTS[k].flatMap(t=>t.qs);
@@ -70,9 +80,9 @@ function cardQuiz(s){
 }
 const BANK=window.PCEBANK||{tests:{},devProf:[],cases:[],hot:[]};
 TESTS.pcebank=Object.keys(BANK.tests).map((t,k)=>({id:'bank-'+k,title:t,qs:BANK.tests[t].map((q,i)=>({id:'bank:'+k+':'+i,s:'pce',q:q[0],o:q[1],a:q[2],e:q[3],note:q[4],bank:true}))}));
-const DEV={pce:BANK.devProf.map(d=>Object.assign({s:'pce',kind:'dev'},d)).concat(PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d))),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d)),ama:AMA.cases.slice().sort((a,b)=>b.ch-a.ch).map(d=>Object.assign({s:'ama',kind:'case'},d))};
-if(window.ESQ) ESQ.ama=AMA.esq;
-const CHEAT={ama:AMA.cheat,pce:PCE.cheat,psi:PSI.cheat,joel:D.sfpgTips.joel,ariana:D.sfpgTips.ariana};
+const DEV={pce:BANK.devProf.map(d=>Object.assign({s:'pce',kind:'dev'},d)).concat(PCE.dev.map(d=>Object.assign({s:'pce',kind:'dev'},d))),psi:PSI.cases.map(d=>Object.assign({s:'psi',kind:'case'},d)),ama:AMA.cases.slice().sort((a,b)=>b.ch-a.ch).map(d=>Object.assign({s:'ama',kind:'case'},d)),dci:DCI.dev.slice().sort((a,b)=>b.ch-a.ch).map(d=>Object.assign({s:'dci',kind:'case'},d))};
+if(window.ESQ){ESQ.ama=AMA.esq;ESQ.dci=DCI.esq;}
+const CHEAT={dci:DCI.cheat,ama:AMA.cheat,pce:PCE.cheat,psi:PSI.cheat,joel:D.sfpgTips.joel,ariana:D.sfpgTips.ariana};
 
 /* ================= ESTADO ================= */
 const KEY='almstudy:v1';
@@ -87,7 +97,7 @@ function save(){
   clearTimeout(saveT);saveT=setTimeout(()=>{if(ST.user) SYNC.publishProgress();},800);
 }
 function progressPayload(){return {cards:ST.cards,qs:ST.qs,dev:ST.dev,exams:ST.exams.slice(-60),xp:ST.xp,days:ST.days,u:ST.u}}
-function boardPayload(){return {uid:ST.user.uid,dev:ST.user.alias||'',name:ST.user.name,xp:ST.xp,streak:streak(),m:{sfpg:mastery('sfpg'),pce:mastery('pce'),psi:mastery('psi'),ama:mastery('ama')},ts:Date.now()}}
+function boardPayload(){return {uid:ST.user.uid,dev:ST.user.alias||'',name:ST.user.name,xp:ST.xp,streak:streak(),m:{sfpg:mastery('sfpg'),pce:mastery('pce'),psi:mastery('psi'),ama:mastery('ama'),dci:mastery('dci')},ts:Date.now()}}
 function mergeMap(a,b){const o=Object.assign({},a);for(const k in b){if(!o[k]||(b[k].u||0)>(o[k].u||0))o[k]=b[k]}return o}
 function mergeRemote(r){
   if(!r||typeof r!=='object'||PROBING)return;
@@ -148,7 +158,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
   if(a.getAttribute('href')===location.hash){e.preventDefault();reroute();}});
 function goTo(h){if(location.hash===h)reroute();else location.hash=h}
 function route(){const h=location.hash.replace(/^#\/?/,'')||'hoy';return h.split('/')}
-const NAV=[['hoy','Hoy','★'],['sfpg','SFPG','◆'],['pce','PCE','▲'],['psi','Psico','●'],['ama','Amalia','■'],['grupo','Grupo','◎'],['datos','Datos','⇅']];
+const NAV=[['hoy','Hoy','★'],['sfpg','SFPG','◆'],['pce','PCE','▲'],['psi','Psico','●'],['ama','Amalia','■'],['dci','Diseño','✦'],['grupo','Grupo','◎'],['datos','Datos','⇅']];
 function shell(active,html){
   const navItems=NAV.map(([k,l,i])=>`<a href="#/${k}" ${active===k?'aria-current="page"':''}><span class="ic" aria-hidden="true">${i}</span>${l}</a>`).join('');
   const mobileItems=NAV.filter(n=>n[0]!=='datos').map(([k,l,i])=>`<a href="#/${k}" ${active===k?'aria-current="page"':''}><span class="ic" aria-hidden="true">${i}</span>${l}</a>`).join('');
@@ -252,7 +262,7 @@ function ticket(s){
   const d=daysLeft(s.id);const m=mastery(s.id);const date=new Date(s.date);
   const ds=date.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'});
   return `<a class="ticket ${d<0?'past':''}" href="#/${s.id}" style="--c:${s.c}">
-   <div class="top"><span class="date">${ds}, 9:00</span><span class="code">${s.code}</span></div>
+   <div class="top"><span class="date">${ds}, ${s.time||'9:00'}</span><span class="code">${s.code}</span></div>
    <div class="body"><div class="days">${d<0?'✓':d}<small>${d<0?'hecho':d===1?'día':'días'}</small></div>
    <div class="name">${esc(s.name)}</div>
    <div><div class="bar" style="--c:${s.c}"><i style="width:${m}%"></i></div><div class="barlbl"><span>Dominio</span><span>${m}%</span></div></div></div></a>`;
@@ -268,7 +278,7 @@ function viewHoy(){
      <p class="lead">${ne?`El próximo examen es <b>${esc(ne.short)}</b> ${daysLeft(ne.id)===0?'hoy':daysLeft(ne.id)===1?'mañana':'en '+daysLeft(ne.id)+' días'}. Pulsa el botón negro y la app decide por ti qué toca.`:'Exámenes terminados. A descansar.'}</p></div>
      <button class="go" id="go"><span class="mins">unos 15 min</span><b>Estudiar ahora</b><span>Tarjetas que tocan, tus fallos y preguntas nuevas, mezclado.</span></button>
    </section>
-   <div class="tickets">${['sfpg','pce','psi','ama'].map(k=>ticket(SUBJ[k])).join('')}</div>
+   <div class="tickets">${['sfpg','pce','psi','ama','dci'].map(k=>ticket(SUBJ[k])).join('')}</div>
    <div class="grid2">
      <div class="box"><h3>Lo pendiente</h3><ul class="list">
        ${due.map(d=>`<li class="row" style="justify-content:space-between"><span><b>${SUBJ[d.k].short}</b> · ${d.n} tarjetas por repasar${d.f?` · ${d.f} fallos`:''}</span><a class="btn" href="#/${d.k}">Abrir</a></li>`).join('')}
@@ -370,11 +380,11 @@ document.addEventListener('keydown',e=>{if(VIEW&&VIEW.key&&!/INPUT|TEXTAREA|SELE
 /* ================= ASIGNATURA ================= */
 function viewSubject(s,tab){
   const S=SUBJ[s];const d=daysLeft(s);
-  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(s==='psi'?[['videos','Vídeos con las chicas']]:s==='ama'?[['videos','Vídeos de casos']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
+  const tabs=[['tarjetas','Tarjetas'],['tests','Tests'],...(s==='psi'&&JR?[['practicas','Prácticas de Juan Ramón']]:[]),...(['psi','ama','dci'].includes(s)?[['videos','Vídeos con las chicas']]:[]),...(s==='pce'?[['posibles','Posibles preguntas'],['casos','Casos prácticos']]:[]),...(DEV[s]?[['desarrollo',s==='pce'?'Desarrollo':s==='dci'?'Preguntas de desarrollo':'Casos prácticos']]:[]),...(window.ESQ&&ESQ[s]?[['esquemas','Esquemas']]:[]),['examen','Simulacro de examen'],['chuleta','Chuleta']];
   if(!tabs.find(t=>t[0]===tab)) tab='tarjetas';
   const partSel=s==='sfpg'?`<div class="chips" role="group" aria-label="Parte" style="margin-top:14px">${[['joel','Parte de Joel'],['ariana','Parte de Ariana'],['junto','Las dos juntas']].map(([k,l])=>`<button class="chip" data-mode="${k}" aria-pressed="${ST.sfpgMode===k}">${l}</button>`).join('')}</div>`:'';
   const col=s==='sfpg'?(ST.sfpgMode==='joel'?'var(--joel)':ST.sfpgMode==='ariana'?'var(--ariana)':S.c):S.c;
-  const examInfo={sfpg:'Test de 20 preguntas, 4 opciones; cada error resta ⅓.',pce:'Medio test y medio desarrollo: dan 3 preguntas de desarrollo y eliges una.',psi:'Test de 22 preguntas con 3 opciones (el error resta 0,5) y casos prácticos.',ama:'Verdadero o falso, test de 4 alternativas y casos prácticos parecidos a los de clase. Hay que aplicar los conceptos a situaciones reales y saber qué autor va con cada uno. Usa lenguaje no sexista.'}[s];
+  const examInfo={sfpg:'Test de 20 preguntas, 4 opciones; cada error resta ⅓.',pce:'Medio test y medio desarrollo: dan 3 preguntas de desarrollo y eliges una.',psi:'Test de 22 preguntas con 3 opciones (el error resta 0,5) y casos prácticos.',dci:(window.DCI?DCI.info:''),ama:'Verdadero o falso, test de 4 alternativas y casos prácticos parecidos a los de clase. Hay que aplicar los conceptos a situaciones reales y saber qué autor va con cada uno. Usa lenguaje no sexista.'}[s];
   let body='';
   if(tab==='tarjetas') body=tabCards(s);
   if(tab==='tests') body=tabTests(s);
@@ -387,7 +397,7 @@ function viewSubject(s,tab){
   if(tab==='practicas') body=tabJR(s);
   if(tab==='videos') body=tabVideos(s);
   mount(shell(s,`<header class="subhead" style="--c:${col}"><h1>${esc(S.name)}</h1>
-   <div class="meta"><span class="pill ink">${d<0?'Examen hecho':d===0?'Examen hoy':d===1?'Examen mañana, 9:00':`Examen en ${d} días`}</span><span class="pill">${new Date(S.date).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span><span class="pill">Dominio ${mastery(s)}%</span></div>
+   <div class="meta"><span class="pill ink">${d<0?'Examen hecho':d===0?'Examen hoy':d===1?'Examen mañana, '+(S.time||'9:00'):`Examen en ${d} días`}</span><span class="pill">${new Date(S.date).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span><span class="pill">Dominio ${mastery(s)}%</span></div>
    <p style="margin:12px 0 0;max-width:60ch">${examInfo}</p>${partSel}</header>
    <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}</button>`).join('')}</div>
    <div id="tabbody">${body}</div>`));
@@ -422,7 +432,7 @@ function tabTests(s){
 }
 function tabDev(s){
   const ds=DEV[s];
-  const intro=s==='ama'?'Los casos de clase de Amalia resueltos y los dos ejemplos que dio del examen, ordenados por la probabilidad que les doy de salir. Para cada uno: datos, lo que no podemos suponer, concepto con su autor y qué harías. Escribe, compara y marca lo que cubriste.':s==='pce'?'En el examen dan 3 preguntas y eliges una. Aquí tienes los 6 simulacros del Gran Premio con su respuesta modelo y 2 extra. Escribe de memoria, compara y marca lo que te faltó.':'El práctico vale hasta 3,5 y son 2 casos del mismo valor. Escribe tu respuesta, compárala con el modelo y marca lo que has cubierto.';
+  const intro=s==='dci'?'Preguntas de desarrollo con la respuesta sacada solo de tus apuntes, ordenadas por la probabilidad que les doy según lo que marcan los apuntes (pregunta de examen, pregunta típica, media página…). Cita siempre la ley. Escribe, compara y marca lo que cubriste.':s==='ama'?'Los casos de clase de Amalia resueltos y los dos ejemplos que dio del examen, ordenados por la probabilidad que les doy de salir. Para cada uno: datos, lo que no podemos suponer, concepto con su autor y qué harías. Escribe, compara y marca lo que cubriste.':s==='pce'?'En el examen dan 3 preguntas y eliges una. Aquí tienes los 6 simulacros del Gran Premio con su respuesta modelo y 2 extra. Escribe de memoria, compara y marca lo que te faltó.':'El práctico vale hasta 3,5 y son 2 casos del mismo valor. Escribe tu respuesta, compárala con el modelo y marca lo que has cubierto.';
   return `<p class="lead" style="margin:0 0 18px">${intro}</p><div class="tiles">${ds.map(d=>{const st=ST.dev[d.id];
     return `<button class="tile" data-dev="${d.id}"><span class="row" style="gap:6px"><span class="pill" style="align-self:flex-start">${esc(d.tag||(d.id.startsWith('x')?'Pregunta extra':'Simulacro '+d.id[1]))}</span>${d.ch?`<span class="pill ink">${d.ch}% de que salga</span>`:''}</span><span class="t">${esc(d.title)}</span><span class="n">${st?`Última vez: ${Math.round(st.score*100)}% cubierto`:'Sin practicar'}</span><div class="bar" style="--c:${SUBJ[s].c}"><i style="width:${st?st.score*100:0}%"></i></div></button>`}).join('')}</div>`;
 }
@@ -509,7 +519,7 @@ function bindTab(s,tab){
     document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{const t=b.dataset.tag;const sub=cardsFor(s).filter(c=>c.tag===t||c.tag.replace(/ P\d+$/,'')===t);const due=sub.filter(cardDue);runCards(s,due.length?due:sub)});
   }
   if(tab==='tests'){
-    document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{const g=['pce','psi','joel','ariana','ama'].map(k=>TESTS[k].find(t=>t.id===b.dataset.test)).find(Boolean);runQuiz(s,g.title,g.qs)});
+    document.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{const g=['pce','psi','joel','ariana','ama','dci'].map(k=>TESTS[k].find(t=>t.id===b.dataset.test)).find(Boolean);runQuiz(s,g.title,g.qs)});
     document.querySelectorAll('[data-special]').forEach(b=>b.onclick=()=>{
       if(b.dataset.special==='fails') runQuiz(s,'Mis fallos',shuffle(questionsFor(s).filter(qFailed)));
       else if(b.dataset.special==='cards') runQuiz(s,'Test de todas las tarjetas',cardQuiz(s));
@@ -764,20 +774,23 @@ function chunks(t,max){max=max||170;const out=[];
   // último recurso: cortar por palabras si algo sigue siendo demasiado largo
   return out.flatMap(c=>{if(c.length<=max+30)return [c];const w=c.split(' ');const r=[];let x='';w.forEach(v=>{if((x+' '+v).length>max&&x){r.push(x);x=v}else x=(x+' '+v).trim()});if(x)r.push(x);return r}).map(c=>c.replace(/\u2024/g,'.'))}
 const HOOKS={
+ dci:[['alm','Pregunta de desarrollo. Como en una oposición: estructura clara y la ley citada.'],['pau','Pregunta de desarrollo. Respira, esquema mental, y a escribir con buena letra.'],['bel','Pregunta de desarrollo: esto es una carrera de media distancia, ritmo constante.']],
  tutoria:[['pau','¡Tutoría con familia! Café, sonrisa y guion bajo el brazo. Vamos allá.'],['alm','Tutoría: aquí se aprueba con un guion bien montado, como un cable bien crimpado.'],['bel','Tutoría: esto es como una carrera de fondo, se gana con estrategia, no con prisa.']],
  aula:[['pau','Esto me pasó a mí el martes. Bueno, casi igual. Vamos a ver qué falla.'],['bel','Situación de aula. Calentamos y vamos a por ella.'],['alm','Situación de aula: como depurar una red, primero localizamos dónde falla.']],
  diseno:[['raq','Diseñar una clase: mi parte favorita, esto es pura creatividad.'],['alm','Esto es como montar un PC: cada pieza en su sitio y todo encaja.']],
  ama:[['mar','Caso de Amalia. Recordad el método: datos, lo que no podemos suponer, concepto con autor y actuación.'],['pau','Caso de Amalia. Aquí lo que puntúa es no inventarse nada. ¡Que yo me lo invento todo!']]};
 const ROLE={PROFESORA:'alm',PROFESOR:'alm','TUTORA':'alm',MADRE:'pau',PADRE:'pau',ALUMNO:'bel',ALUMNA:'bel',MÉDICO:'mar',PACIENTE:'bel'};
 function caseEpisode(it,k,amalia){
-  const L=[];const cat=amalia?'ama':it.cat;const hk=HOOKS[cat]||HOOKS.aula;const h=hk[k%hk.length];
+  const mode=amalia===true?'ama':amalia||'jr';amalia=mode!=='jr';
+  const L=[];const cat=mode==='jr'?it.cat:mode;const hk=HOOKS[cat]||HOOKS.aula;const h=hk[k%hk.length];
   const src=amalia?(it.tag||'Amalia'):(it.src||[]).flatMap(x=>x.split(' · ')).map(x=>x==='Individual'?'Individual':x==='Extra'?'Individual extra':x).join(' · ');
   const ch=it.ch;
-  L.push([h[0],h[1],{k:'title',t:`${amalia?'Caso de Amalia':'Caso práctico'} · ${ch}% de que caiga`,s:it.title}]);
-  L.push(['mar',`Sale de ${amalia?'los casos de clase de Amalia':(it.src||[]).flatMap(x=>x.split(' · ')).map(SRCNAME).join(' y ')}. Le damos un ${ch} por ciento de que caiga: ${ch>=75?'atención máxima.':ch>=55?'merece mucho la pena.':'repásalo con calma.'}`]);
+  L.push([h[0],h[1],{k:'title',t:`${mode==='dci'?'Pregunta de desarrollo':amalia?'Caso de Amalia':'Caso práctico'} · ${ch}% de que caiga`,s:it.title}]);
+  if(mode==='dci') L.push(['mar',`Sale de tus apuntes del ${it.tag}. Le doy un ${ch} por ciento de que caiga. ${it.why}`]);
+  else L.push(['mar',`Sale de ${amalia?'los casos de clase de Amalia':(it.src||[]).flatMap(x=>x.split(' · ')).map(SRCNAME).join(' y ')}. Le damos un ${ch} por ciento de que caiga: ${ch>=75?'atención máxima.':ch>=55?'merece mucho la pena.':'repásalo con calma.'}`]);
   const qc=chunks(it.q,180);const board={k:'case',src:src,ch,text:it.q};
   qc.forEach((c,j)=>L.push([j%2?'raq':'mar',c,j===0?board:null]));
-  L.push(['think','¿Qué harías tú? Piénsalo antes de verlo.',8]);
+  L.push(['think',mode==='dci'?'¿Qué pondrías tú? Piensa los puntos clave.':'¿Qué harías tú? Piénsalo antes de verlo.',8]);
   const esqB=!amalia&&it.esq&&JR.esq[it.esq]?Object.assign({},JR.esq[it.esq]):null;
   if(esqB) L.push(['raq',`Os lo he dibujado: ${JR.esq[it.esq].t.toLowerCase()}.`,esqB.k==='matrix'?{k:'matrix',x:esqB.d.x,y:esqB.d.y,cells:esqB.d.cells}:{k:esqB.k,d:esqB.d}]);
   const ans=amalia?it.model:it.ans;const rot=['alm','mar','bel','raq','pau'];let r=0;let lastH='';
@@ -804,10 +817,13 @@ function caseEpisode(it,k,amalia){
   if(it.errs&&it.errs.length){L.push(['pau','Y ojo, que esto es lo que se quedó cojo en las prácticas.']);it.errs.forEach(e=>chunks(e,170).forEach(c=>L.push(['pau',c])));}
   if(it.truco){L.push(['raq','Truco para recordarlo: '+it.truco,{k:'tip',text:it.truco}])}
   L.push([['bel','pau','alm'][k%3],ch>=70?'¡Caso resuelto! Este es de los que más pueden caer, así que repásalo una vez más.':'¡Caso resuelto! A por el siguiente.']);
-  return {n:(amalia?'a-':'c-')+it.id,lab:(amalia?'Caso de Amalia ':'Caso ')+(k+1),t:it.title,sub:src,ch,lines:L};
+  return {n:(mode==='dci'?'d-':amalia?'a-':'c-')+it.id,lab:(mode==='dci'?'Pregunta ':amalia?'Caso de Amalia ':'Caso ')+(k+1),t:it.title,sub:src,ch,lines:L};
 }
 let CASE_EPS=null,AMA_EPS=null;
 function caseEps(){if(!CASE_EPS)CASE_EPS=(JR?JR.items:[]).filter(x=>['tutoria','aula','diseno'].includes(x.cat)).slice().sort((a,b)=>b.ch-a.ch).map((it,k)=>caseEpisode(it,k,false));return CASE_EPS}
+let DCI_EPS=null;
+function dciEps(){if(!DCI_EPS)DCI_EPS=(window.DCI?DCI.dev:[]).slice().sort((a,b)=>b.ch-a.ch).map((it,k)=>caseEpisode(it,k,'dci'));return DCI_EPS}
+function chapList(s){if(s==='psi')return EPIS.eps;const m=(window.EPIS_MORE||{})[s]||[];return m.map(e=>Object.assign(e,{n:typeof e.n==='string'?e.n:s+'-'+e.n,lab:e.lab||'Capítulo '+(typeof e.n==='string'?e.n.split('-')[1]:e.n)}))}
 function amaEps(){if(!AMA_EPS)AMA_EPS=(window.AMA?AMA.cases:[]).slice().sort((a,b)=>b.ch-a.ch).map((it,k)=>caseEpisode(it,k,true));return AMA_EPS}
 const epMin=e=>Math.max(1,Math.round(e.lines.reduce((a,l)=>a+(l[0]==='quiz'?14:l[0]==='think'?10:String(l[1]).split(' ').length/2.5+1.2),0)/60));
 function caseTiles(list,seenE){return `<div class="vgrid">${list.map(e=>`<button class="tile epi-tile" data-cep="${e.n}"><span class="row" style="gap:6px"><span class="pill ink">${e.ch}% de que caiga</span>${seenE[e.n]?'<span class="pill">Visto</span>':''}</span><span class="t">${esc(e.t)}</span><span class="n">${esc(e.sub)} · unos ${epMin(e)} min</span></button>`).join('')}</div>`}
@@ -817,23 +833,25 @@ function tabVideos(s){
    <form id="vf" class="row" style="gap:10px;align-items:flex-end"><label class="field" style="flex:1;margin:0"><span>Contraseña</span><input id="vpw" type="password" inputmode="numeric" autocomplete="off" required></label><button class="btn dark" type="submit">Ver vídeos</button></form>
    <p class="tip warn" id="vbad" hidden role="alert">Esa no es.</p></div>`;
   const seenE=ST.dev['epi:seen']||{},seen=ST.dev['vid:seen']||{};
-  if(s==='ama') return `<section class="epi-hero"><div class="epi-hero-cast">${CASTK.map(k=>`<figure class="cm mini">${avatar(k)}<figcaption>${esc(EPIS.cast[k].name)}</figcaption></figure>`).join('')}</div>
-    <div><h2>Los casos de Amalia, resueltos en voz alta</h2><p>Ordenados por la probabilidad de que caigan. Cada uno: el caso, una pausa para pensar, la resolución con datos, concepto y autor, y qué hacer.</p></div></section>
-   <div class="sec"><h2>Casos en vídeo</h2></div>${caseTiles(amaEps(),seenE)}`;
+  const chaps=chapList(s);const cases=s==='psi'?caseEps():s==='ama'?amaEps():dciEps();
+  const heroT={psi:'Paula, Almudena, Raquel, María y Belén te explican el temario',ama:'Las chicas te explican el temario de Amalia',dci:'Las chicas te explican Diseño curricular'}[s];
+  const heroP={psi:'Siete capítulos cortos, uno por tema, con voz, pizarras dibujadas por Raquel y una pregunta tipo examen en cada uno. Mejor en horizontal y con sonido.',ama:'Cinco capítulos con su teoría y, debajo, los casos de clase resueltos en voz alta, ordenados por probabilidad.',dci:'Un capítulo por tema, sacado solo de tus apuntes, y debajo las preguntas de desarrollo resueltas en voz alta, ordenadas por probabilidad.'}[s];
+  const minsOf=e=>Math.max(1,Math.round(e.lines.reduce((a,l)=>a+(l[0]==='quiz'?14:String(l[1]).split(' ').length/2.5+1.2),0)/60));
   return `<section class="epi-hero"><div class="epi-hero-cast">${CASTK.map(k=>`<figure class="cm mini">${avatar(k)}<figcaption>${esc(EPIS.cast[k].name)}</figcaption></figure>`).join('')}</div>
-    <div><h2>Paula, Almudena, Raquel, María y Belén te explican el temario</h2><p>Siete capítulos cortos, uno por tema, con voz, pizarras dibujadas por Raquel y una pregunta tipo examen en cada uno. Mejor en horizontal y con sonido.</p></div></section>
-   <div class="vgrid" style="margin-top:20px">${EPIS.eps.map(e=>`<button class="tile epi-tile" data-ep="${e.n}"><span class="row" style="gap:6px"><span class="pill">Capítulo ${e.n}</span>${seenE[e.n]?'<span class="pill ink">Visto</span>':''}</span><span class="t">${esc(e.t)}</span><span class="n">${esc(e.sub)} · ${e.lines.length} escenas · unos ${Math.round(e.lines.reduce((a,l)=>a+(l[0]==='quiz'?14:l[1].split(' ').length/2.5+1.2),0)/60)} min</span></button>`).join('')}</div>
-   <div class="sec"><h2>Casos prácticos en vídeo</h2><span class="small muted">Ordenados por probabilidad de que caigan</span></div>
-   ${caseTiles(caseEps(),seenE)}
-   <details class="box" style="margin-top:24px"><summary><b>Versión pizarra sin voz (MP4 para descargar)</b></summary>
+    <div><h2>${heroT}</h2><p>${heroP}</p></div></section>
+   <div class="vgrid" style="margin-top:20px">${chaps.map(e=>`<button class="tile epi-tile" data-ep="${e.n}"><span class="row" style="gap:6px"><span class="pill">${esc(e.lab||'Capítulo '+e.n)}</span>${seenE[e.n]?'<span class="pill ink">Visto</span>':''}</span><span class="t">${esc(e.t)}</span><span class="n">${esc(e.sub)} · ${e.lines.length} escenas · unos ${minsOf(e)} min</span></button>`).join('')}</div>
+   <div class="sec"><h2>${s==='dci'?'Preguntas de desarrollo en vídeo':s==='ama'?'Casos de Amalia en vídeo':'Casos prácticos en vídeo'}</h2><span class="small muted">Ordenados por probabilidad de que caigan</span></div>
+   ${caseTiles(cases,seenE)}
+   ${s==='psi'?`<details class="box" style="margin-top:24px"><summary><b>Versión pizarra sin voz (MP4 para descargar)</b></summary>
    <div class="vgrid" style="margin-top:16px">${VIDS.map(v=>`<article class="vcard"><div class="vwrap"><video controls preload="none" playsinline poster="videos/psico-tema${v.n}.jpg" data-n="${v.n}"><source src="videos/psico-tema${v.n}.mp4" type="video/mp4"></video></div>
-    <div class="vmeta"><span class="pill">Tema ${v.n}</span><span class="small muted">${mmss(v.d)}</span>${seen[v.n]?'<span class="pill ink">Visto</span>':''}</div><h3>${esc(v.t)}</h3></article>`).join('')}</div></details>`;
+    <div class="vmeta"><span class="pill">Tema ${v.n}</span><span class="small muted">${mmss(v.d)}</span>${seen[v.n]?'<span class="pill ink">Visto</span>':''}</div><h3>${esc(v.t)}</h3></article>`).join('')}</div></details>`:''}`;
 }
 function bindVideos(s){
   const f=$('#vf');
   if(f){$('#vpw').focus();f.onsubmit=e=>{e.preventDefault();if(fnv(norm($('#vpw').value))===VHASH){try{localStorage.setItem(VKEY,VHASH)}catch(e){};render()}else $('#vbad').hidden=false};return}
-  document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>runEpisode(s,EPIS.eps.find(e=>e.n===+b.dataset.ep)));
-  const cl=s==='ama'?amaEps():caseEps();
+  const ch=chapList(s);
+  document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>runEpisode(s,ch.find(e=>String(e.n)===b.dataset.ep),ch,'videos'));
+  const cl=s==='ama'?amaEps():s==='dci'?dciEps():caseEps();
   document.querySelectorAll('[data-cep]').forEach(b=>b.onclick=()=>runEpisode(s,cl.find(e=>e.n===b.dataset.cep),cl,'videos'));
   document.querySelectorAll('video[data-n]').forEach(vd=>{
     vd.onplay=()=>document.querySelectorAll('video[data-n]').forEach(o=>{if(o!==vd)o.pause()});
@@ -956,7 +974,7 @@ function grupoInner(){
    ${on.length?`<div class="people">${on.map(p=>`<div class="person"><div class="row" style="flex-wrap:nowrap"><div class="avatar" style="--c:${colorOf(p.name)}">${esc((p.name||'?')[0].toUpperCase())}</div><div><div class="nm">${esc(p.name)}${p.id===ST.user.deviceId?' (tú)':''}</div><div class="dv">${esc(p.device)}</div></div></div>
      <dl class="kv small" style="margin-top:10px"><dt>IP</dt><dd>${esc(p.ip||'—')}${p.city?` · ${esc(p.city)}`:''}</dd><dt>Está en</dt><dd>${esc(p.where||'—')}</dd><dt>Desde</dt><dd>${new Date(p.since).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})} (${dur(p.since,Date.now())})</dd></dl></div>`).join('')}</div>`:`<div class="empty">Nadie conectado ahora mismo${st.status==='on'?' aparte de ti… o la conexión aún está cargando.':'.'}</div>`}
    <div class="grid2" style="margin-top:30px"><div><div class="sec" style="margin-top:0"><h2>Clasificación</h2></div>
-     ${board.length?`<div class="box"><ol class="list board">${board.map((b,k)=>`<li><span class="pos">${k+1}</span><div class="avatar" style="--c:${colorOf(b.name)}">${esc((b.name||'?')[0].toUpperCase())}</div><div style="flex:1"><b>${esc(b.name)}</b>${b.dev&&board.filter(x=>SYNC.keyOf(x.name)===SYNC.keyOf(b.name)).length>1?` <span class="small muted">(${esc(b.dev)})</span>`:''}${b.uid&&b.uid===ST.user.uid?' <span class="pill" style="padding:2px 8px">tú</span>':''}<div class="small">${b.xp||0} puntos · racha ${b.streak||0} · SFPG ${b.m?b.m.sfpg:0}% · PCE ${b.m?b.m.pce:0}% · Psico ${b.m?b.m.psi:0}% · Amalia ${b.m&&b.m.ama?b.m.ama:0}%</div></div></li>`).join('')}</ol></div>`:'<div class="empty">La clasificación aparece cuando alguien estudia con la sincronización activa.</div>'}</div>
+     ${board.length?`<div class="box"><ol class="list board">${board.map((b,k)=>`<li><span class="pos">${k+1}</span><div class="avatar" style="--c:${colorOf(b.name)}">${esc((b.name||'?')[0].toUpperCase())}</div><div style="flex:1"><b>${esc(b.name)}</b>${b.dev&&board.filter(x=>SYNC.keyOf(x.name)===SYNC.keyOf(b.name)).length>1?` <span class="small muted">(${esc(b.dev)})</span>`:''}${b.uid&&b.uid===ST.user.uid?' <span class="pill" style="padding:2px 8px">tú</span>':''}<div class="small">${b.xp||0} puntos · racha ${b.streak||0} · SFPG ${b.m?b.m.sfpg:0}% · PCE ${b.m?b.m.pce:0}% · Psico ${b.m?b.m.psi:0}% · Amalia ${b.m&&b.m.ama?b.m.ama:0}% · Diseño ${b.m&&b.m.dci?b.m.dci:0}%</div></div></li>`).join('')}</ol></div>`:'<div class="empty">La clasificación aparece cuando alguien estudia con la sincronización activa.</div>'}</div>
      <div><div class="sec" style="margin-top:0"><h2>Actividad</h2></div><div class="box">${st.feed.length?`<ul class="list">${st.feed.slice(0,12).map(e=>`<li><b>${esc(e.name)}</b> ${e.type==='join'?`se ha conectado desde ${esc(e.device)}`:e.type==='exam'?`ha sacado un ${esc(e.score)} en el simulacro de ${esc(e.s)}`:e.type==='session'?`ha terminado una sesión de ${e.n} pasos`:'está estudiando'} <span class="small muted">${ago(e.ts)}</span></li>`).join('')}</ul>`:'<p class="muted" style="margin:0">Aquí verás en directo lo que va haciendo la gente de la sala mientras tienes la app abierta.</p>'}</div></div></div>
    <div class="sec"><h2>Historial de conexiones</h2><span class="small muted">Últimas ${hist.length}</span></div>
    ${hist.length?`<div class="tablewrap"><table><thead><tr><th>Quién</th><th>Dispositivo</th><th>IP</th><th>Entró</th><th>Duración</th></tr></thead><tbody>${hist.map(h=>`<tr><td><b>${esc(h.name)}</b></td><td>${esc(h.device)}</td><td>${esc(h.ip)}${h.city?`<br><span class="small muted">${esc(h.city)}</span>`:''}</td><td>${new Date(h.start).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</td><td>${dur(h.start,h.last)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">El historial se rellena solo cada vez que alguien abre la app.</div>'}
@@ -1043,5 +1061,5 @@ function renderLock(err){
   $('#lf').onsubmit=e=>{e.preventDefault();if(fnv(norm(i.value))===PASS_H){try{localStorage.setItem(LOCK,PASS_H)}catch(e){};boot()}else renderLock(true)};
 }
 if(unlocked()) boot(); else renderLock();
-window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS,caseEps:()=>caseEps(),amaEps:()=>amaEps()};
+window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS,caseEps:()=>caseEps(),amaEps:()=>amaEps(),dciEps:()=>dciEps(),chapList};
 })();

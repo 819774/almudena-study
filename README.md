@@ -10,7 +10,7 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
 2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
    Pulsa **Commit changes**.
 3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
 4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
@@ -60,3 +60,7 @@ Tu progreso no se pierde: está en el navegador y en la sala.
 En Psico → «Vídeos con las chicas» hay 7 capítulos con personajes (Paula, Almudena, Raquel, María y Belén). La voz la pone el propio navegador (síntesis de voz del sistema), así que suena distinta en cada dispositivo; si no hay voz en español, salen los subtítulos y avanza solo. Los guiones están en `episodios.js`. Debajo están los casos prácticos de Juan Ramón en vídeo (24, ordenados por probabilidad), y en Amalia → «Vídeos de casos» sus 11 casos; esos se generan solos a partir de `jr.js` y `ama.js`.
 
 La carpeta `videos/` tiene un vídeo resumen por tema (MP4 de 2-3 min) y su imagen de portada. En la web se ven en Psico → Vídeos resumen con la contraseña 2002. Son archivos públicos del repositorio: la contraseña solo evita que se vean desde la app sin ella.
+
+
+## Diseño curricular e instruccional
+Asignatura nueva (examen el 22 de diciembre a las 16:00), hecha solo con los apuntes de los temas 1 a 4: `dci.js` (tarjetas, tests, preguntas de desarrollo, esquemas y chuleta). Los capítulos con las chicas de Diseño y de Amalia están en `episodios2.js`.
