@@ -28,11 +28,12 @@ tracks: {
    ["2026-08-06","Corrección de errores (BOE)"],
    ["2026-08-17","Resolución del recurso de reposición"],
    ["2026-08-25","Lista definitiva de personas admitidas y excluidas"],
-   ["2026-11-17","Publicada la fecha de celebración del primer ejercicio del turno libre (acuerdo del Tribunal de 12/11/2026)"],
+   ["2026-11-17","Publicada la fecha del primer ejercicio del turno libre: sábado 23 de enero de 2027, 10:30, Aula Magna de la Facultad de Ciencias (acuerdo del Tribunal de 12/11/2026)"],
    ["2026-11-30","Ampliación de plazas e identificación de puestos (BOA)"],
    ["2026-12-07","Ampliación de plazas (BOE)"]
   ],
-  next: "Primer ejercicio del turno libre. La fecha está publicada en la web de Recursos Humanos de Unizar desde el 17/11/2026, pero esa web no deja que la lea automáticamente: ábrela, mira el día y apúntalo en «Mis fechas».",
+  next: "Primer ejercicio (test) del turno libre: sábado 23 de enero de 2027 a las 10:30, en el Aula Magna de la Facultad de Ciencias de la Universidad de Zaragoza. Después, en la semana siguiente, cuestionario y plantilla.",
+  exam1: "2027-01-23",
   watch: ["https://recursoshumanos.unizar.es/convocatorias/personal-de-administracion-y-servicios-funcionario/886556"],
   links: [
    ["Página oficial de la convocatoria (anuncios)", "https://recursoshumanos.unizar.es/convocatorias/personal-de-administracion-y-servicios-funcionario/886556"],
@@ -69,8 +70,10 @@ tracks: {
    ["2026-12-17","Publicados el cuestionario y la plantilla provisional de la 1.ª prueba"],
    ["2026-12-21","Fin del plazo de alegaciones a la plantilla (del 18 al 21/12/2026)"]
   ],
-  next: "Plantilla definitiva y notas de la 1.ª prueba (y de la 2.ª, para quien supere la 1.ª). Después, la fecha del siguiente ejercicio.",
-  watch: ["https://www.zaragoza.es/oferta/ofertaDetalle.jsp?id=1726"],
+  standby: true,
+  next: "En espera. Esta convocatoria ya hizo su examen el 17/12/2026 y no te presentaste. La app vigila la web de empleo del Ayuntamiento y te avisa si salen plazas nuevas de Técnica/o Medio Informática/o. Mientras, el examen real te sirve para practicar.",
+  watch: ["https://www.zaragoza.es/oferta/"],
+  kw: "Medio Inform",
   links: [
    ["Página oficial de la oferta: en «Anuncios» están el cuestionario y la plantilla del examen del 17/12/2026, las actas del Tribunal y las bases", "https://www.zaragoza.es/oferta/ofertaDetalle.jsp?id=1726"],
    ["Buscador de ofertas de empleo del Ayuntamiento (examen de la lista de espera de TMI del 31/10/2025 y el de promoción interna)", "https://www.zaragoza.es/oferta/"]

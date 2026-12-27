@@ -893,7 +893,7 @@ function runExam(s){
   const draw=()=>{
     const q=qs[i];
     mount(shell(s,`<div class="stage"><div class="progress-top"><button class="btn" id="quit">Abandonar</button><b id="clock">0:00</b><button class="btn dark" id="finish">Entregar</button></div>
-     <div class="qcard"><p class="small muted" style="margin:0 0 6px">Pregunta ${i+1} de ${qs.length}</p>${qHTML(q,null,true,sel[i])}
+     <div class="qcard"><p class="small muted" style="margin:0 0 6px">${ttl?esc(ttl)+' · ':''}Pregunta ${i+1} de ${qs.length}</p>${qHTML(q,null,true,sel[i])}
      <div class="row" style="margin-top:16px;justify-content:space-between"><button class="btn" id="prev" ${i?'':'disabled'}>Anterior</button><button class="btn" id="blank">Dejar en blanco</button><button class="btn y" id="next" ${i<qs.length-1?'':'disabled'}>Siguiente</button></div>
      <div class="qnav">${qs.map((_,k)=>`<button data-j="${k}" class="${sel[k]!==null?'ans':''} ${k===i?'cur':''}" aria-label="Pregunta ${k+1}">${k+1}</button>`).join('')}</div></div></div>`));
     document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{sel[i]=+b.dataset.k;if(i<qs.length-1)i++;draw()});
@@ -1050,9 +1050,14 @@ const opoOpen=()=>{try{return localStorage.getItem(OKEY)===OHASH}catch(e){return
 const OP=window.OPO||null;
 const OCARDS=OP?OP.cards.map((c,i)=>({id:'opo:c'+i,s:'opo',blk:c[0],tag:OP.blocks[c[0]].t,f:c[1],b:c[2],x:c[3]&&c[3]!=='—'?'Truco: '+c[3]:''})):[];
 const OQS=OP?OP.qs.map((q,i)=>({id:'opo:q'+i,s:'opo',blk:q[0],q:q[1],o:q[2],a:q[3],e:q[4]&&q[4]!=='—'?q[4]:''})):[];
+const OR=window.OPO_REAL||{qs:[],style:[]};
+const OREAL=OR.qs.map((q,i)=>({id:'opo:r'+i,s:'opo',blk:q[0],q:q[1],o:q[2],a:q[3],e:q[4],note:q[5]||'',real:true,n:i<64?String(i+1):'R'+(i-63)}));
+OR.style.forEach((q,i)=>OQS.push({id:'opo:s'+i,s:'opo',blk:q[0],q:q[1],o:q[2],a:q[3],e:q[4]}));
+OREAL.forEach(q=>OQS.push(q));
 const GENB=['ce','igual','proc','l40','empleo','local','uzesp'];
 function opoState(){ST.opo=ST.opo||{seen:{},dates:{},upd:{}};return ST.opo}
-function opoDays(k){const d=opoState().dates[k];return d?Math.ceil((new Date(d+'T09:00:00')-Date.now())/DAY):null}
+function opoDate(k){return opoState().dates[k]||OP.tracks[k].exam1||''}
+function opoDays(k){const d=opoDate(k);return d?Math.ceil((new Date(d+'T09:00:00')-Date.now())/DAY):null}
 const ofmt=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
 function opoBlocksFor(k){return Object.entries(OP.blocks).filter(([b,v])=>v[k].length)}
 function blkScore(b){const cs=OCARDS.filter(c=>c.blk===b),qs=OQS.filter(q=>q.blk===b);const n=cs.length+qs.length;if(!n)return 0;
@@ -1069,7 +1074,7 @@ function viewOpo(tab){
     $('#opw').focus();
     $('#opf').onsubmit=e=>{e.preventDefault();if(fnv(norm($('#opw').value))===OHASH){try{localStorage.setItem(OKEY,OHASH)}catch(e){};render()}else $('#opbad').hidden=false};return;
   }
-  const tabs=[['resumen','Resumen y novedades'],['uz','Unizar A1'],['ay','Ayuntamiento A2'],['plan','Plan de estudio'],['tarjetas','Tarjetas'],['tests','Tests y simulacros'],['nota','Calcular nota']];
+  const tabs=[['resumen','Resumen y novedades'],['uz','Unizar A1'],['ay','Ayuntamiento (en espera)'],['plan','Plan de estudio'],['tarjetas','Tarjetas'],['tests','Tests y simulacros'],['nota','Calcular nota']];
   if(!tabs.find(t=>t[0]===tab))tab='resumen';
   let body='';
   if(tab==='resumen')body=opoResumen();
@@ -1079,8 +1084,8 @@ function viewOpo(tab){
   if(tab==='tests')body=opoTestsTab();
   if(tab==='nota')body=opoNota();
   mount(shell('opo',`<header class="subhead" style="--c:var(--opo)"><h1>Oposiciones TIC</h1>
-   <div class="meta"><span class="pill ink">Unizar A1 · OPO-06/2026</span><span class="pill ink">Ayuntamiento de Zaragoza A2 · exp. 1726</span></div>
-   <p style="margin:12px 0 0;max-width:64ch">Dos procesos, un solo estudio: muchos temas se repiten. Aquí tienes cómo es cada examen, qué entra, qué ha salido ya y qué falta. Con 24 años y la plaza en el bolsillo antes de los 25: a por ello.</p></header>
+   <div class="meta"><span class="pill ink">Unizar A1 · OPO-06/2026</span><span class="pill">Ayuntamiento de Zaragoza A2 · en espera</span></div>
+   <p style="margin:12px 0 0;max-width:64ch">Objetivo: Unizar, 23 de enero de 2027. El Ayuntamiento queda en espera y la app vigila si salen plazas nuevas. Su examen real del 17/12 está en Tests para practicar. Con 24 años y la plaza en el bolsillo antes de los 25: a por ello.</p></header>
    <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}</button>`).join('')}</div>
    <div id="tabbody">${body}</div>`));
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(`#/opo/${b.dataset.tab}`));
@@ -1091,18 +1096,18 @@ function opoUpdBox(k){
   const when=u.t?new Date(u.t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'nunca';
   let st='';
   if(u.err) st=`<p class="small" style="margin:6px 0 0">La última comprobación (${when}) no pudo leer la web oficial. Ábrela tú con el botón.</p>`;
-  else if(u.news&&u.news.length) st=`<div class="tip warn" style="margin-top:8px"><b>¡Hay novedades!</b> Fechas nuevas en la web oficial: ${u.news.map(n=>`<br>· <b>${esc(n.d)}</b> ${esc(n.ctx)}`).join('')}<div class="row" style="margin-top:8px"><button class="btn" data-seen="${k}">Ya lo he visto</button></div></div>`;
+  else if(u.news&&u.news.length) st=`<div class="tip warn" style="margin-top:8px"><b>¡Hay novedades!</b> ${OP.tracks[k].kw?'Aparece en la web de empleo:':'Fechas nuevas en la web oficial:'} ${u.news.map(n=>`<br>· <b>${esc(n.d)}</b> ${esc(n.ctx)}`).join('')}<div class="row" style="margin-top:8px"><button class="btn" data-seen="${k}">Ya lo he visto</button></div></div>`;
   else st=`<p class="small" style="margin:6px 0 0">Comprobado ${when}: ${u.t?'sin novedades nuevas.':'todavía no se ha comprobado.'}</p>`;
-  return `<div class="box" style="border-top:10px solid ${T.color}"><h3 style="margin-top:0">${esc(T.short)} · ${esc(T.code)}</h3>
-   <p style="margin:0 0 6px"><b>Siguiente paso:</b> ${esc(T.next)}</p>
-   ${(()=>{const d=opoDays(k);return d===null?'':`<p style="margin:0"><span class="pill ink">${d<0?'Fecha pasada':d===0?'¡Es hoy!':'Faltan '+d+' días'}</span> ${ofmt(opoState().dates[k])}</p>`})()}
+  return `<div class="box" style="border-top:10px solid ${T.color}"><h3 style="margin-top:0">${esc(T.short)} · ${T.standby?'en espera':esc(T.code)}</h3>
+   <p style="margin:0 0 6px"><b>${T.standby?'Estado':'Siguiente paso'}:</b> ${esc(T.next)}</p>
+   ${(()=>{const d=opoDays(k);return d===null?'':`<p style="margin:0"><span class="pill ink">${d<0?'Fecha pasada':d===0?'¡Es hoy!':'Faltan '+d+' días'}</span> ${ofmt(opoDate(k))}</p>`})()}
    ${st}<div class="row" style="margin-top:10px"><a class="btn dark" href="${T.page}" target="_blank" rel="noopener">Abrir web oficial</a><button class="btn" data-chk="${k}">Comprobar ahora</button></div></div>`;
 }
 function opoResumen(){
   const tot=(k)=>OP.temario[k].length;
   return `<div class="grid2">${opoUpdBox('uz')}${opoUpdBox('ay')}</div>
    <div class="box" style="margin-top:16px"><h3 style="margin-top:0">Mis fechas</h3><p class="muted" style="margin-top:0">Cuando salga una fecha (por ejemplo, el primer ejercicio de Unizar), apúntala y la app cuenta los días.</p>
-    <div class="grid2"><label class="field"><span>Próximo examen Unizar</span><input type="date" data-date="uz" value="${opoState().dates.uz||''}"></label><label class="field"><span>Próximo examen Ayuntamiento</span><input type="date" data-date="ay" value="${opoState().dates.ay||''}"></label></div></div>
+    <div class="grid2"><label class="field"><span>Próximo examen Unizar</span><input type="date" data-date="uz" value="${opoDate('uz')}"></label><label class="field"><span>Próximo examen Ayuntamiento</span><input type="date" data-date="ay" value="${opoState().dates.ay||''}"></label></div></div>
    <div class="sec"><h2>Cómo vas</h2></div>
    <div class="tiles">${['uz','ay'].map(k=>{const n=temasSeen(k);return `<a class="tile" href="#/opo/${k}"><span class="t">${esc(OP.tracks[k].short)}: temas vistos</span><span class="n">${n} de ${tot(k)}</span><div class="bar" style="--c:${OP.tracks[k].color}"><i style="width:${n/tot(k)*100}%"></i></div></a>`}).join('')}
     <a class="tile" href="#/opo/tarjetas"><span class="t">Tarjetas sabidas</span><span class="n">${OCARDS.filter(cardKnown).length} de ${OCARDS.length}</span><div class="bar" style="--c:var(--opo)"><i style="width:${OCARDS.filter(cardKnown).length/OCARDS.length*100}%"></i></div></a>
@@ -1124,7 +1129,7 @@ function opoTrack(k){
 function opoPlan(){
   const rows=Object.entries(OP.blocks).map(([b,v])=>({b,v,both:v.uz.length>0&&v.ay.length>0,n:v.uz.length+v.ay.length,sc:blkScore(b)}));
   rows.sort((a,b)=>(b.both-a.both)||(b.n-a.n));
-  return `<div class="box"><h3 style="margin-top:0">La idea</h3><p style="margin:0">Estudia por bloques, no por temas sueltos. Cada bloque te sirve para los temas que pone de cada oposición. Empieza por los que valen para las dos (★): con un esfuerzo cubres dos exámenes. Después, lo que es solo de una. Repasa cada bloque con sus tarjetas y su test. En los test, deja en blanco si dudas entre más de dos opciones: en Unizar un error resta ⅓ y en el Ayuntamiento ¼.</p></div>
+  return `<div class="box"><h3 style="margin-top:0">La idea</h3><p style="margin:0">Estudia por bloques, no por temas sueltos. Cada bloque te sirve para los temas que pone de cada oposición. Hasta el 23 de enero, prioriza los bloques de Unizar y deja «Solo Ayuntamiento» para cuando salgan plazas. Los ★ te servirán también para la próxima del Ayuntamiento. Repasa cada bloque con sus tarjetas y su test. En los test, deja en blanco si dudas entre más de dos opciones: en Unizar un error resta ⅓ y en el Ayuntamiento ¼.</p></div>
    <div class="sec"><h2>Bloques en orden</h2></div><div class="tiles">${rows.map(r=>`<div class="tile" style="cursor:default"><span class="t">${r.both?'★ ':''}${esc(r.v.t)}</span>
     <span class="n">Unizar: ${r.v.uz.length?'temas '+r.v.uz.join(', '):'no entra'}<br>Ayuntamiento: ${r.v.ay.length?'temas '+r.v.ay.join(', '):'no entra'}</span>
     <div class="bar" style="--c:var(--opo)"><i style="width:${r.sc}%"></i></div>
@@ -1144,11 +1149,14 @@ function opoCardsTab(){
 }
 function opoTestsTab(){
   const tags=Object.keys(OP.blocks).filter(b=>OQS.some(q=>q.blk===b));const fails=OQS.filter(qFailed);
-  const nU=Math.min(100,OQS.filter(q=>OP.blocks[q.blk].uz.length).length),nA=Math.min(64,OQS.filter(q=>OP.blocks[q.blk].ay.length).length);
+  const nR=OREAL.filter(q=>OP.blocks[q.blk].uz.length).length;const nU=Math.min(100,OQS.filter(q=>OP.blocks[q.blk].uz.length).length),nA=Math.min(64,OQS.filter(q=>OP.blocks[q.blk].ay.length).length);
   return `<div class="grid2"><div class="box" style="border-top:10px solid ${OP.tracks.uz.color}"><h3 style="margin-top:0">Simulacro Unizar</h3><p style="margin-top:0">${nU} preguntas como en el real: 20 % general y el resto específica, 4 opciones, 90 minutos, cada error resta ⅓. Nota sobre 25.</p><button class="btn dark" data-sim="uz">Empezar</button></div>
-   <div class="box" style="border-top:10px solid ${OP.tracks.ay.color}"><h3 style="margin-top:0">Simulacro Ayuntamiento</h3><p style="margin-top:0">${nA} preguntas, 4 opciones, 69 minutos, cada error resta ¼, en blanco no resta. Nota sobre 10 (aprobado con 5).</p><button class="btn dark" data-sim="ay">Empezar</button></div></div>
+   <div class="box" style="border-top:10px solid ${OP.tracks.ay.color}"><h3 style="margin-top:0">Simulacro Ayuntamiento (para cuando vuelva a salir)</h3><p style="margin-top:0">${nA} preguntas, 4 opciones, 69 minutos, cada error resta ¼, en blanco no resta. Nota sobre 10 (aprobado con 5).</p><button class="btn dark" data-sim="ay">Empezar</button></div></div>
+   <div class="box" style="margin-top:16px;border-top:10px solid var(--opo)"><h3 style="margin-top:0">Examen real · Ayuntamiento de Zaragoza, 17/12/2026</h3>
+   <p style="margin-top:0">Las 64 preguntas y las 5 de reserva del examen de Técnica/o Medio Informática/o, con la plantilla provisional del Tribunal. Muchas valen también para Unizar, y por eso entran en su simulacro, marcadas como «Pregunta real».</p>
+   <div class="row"><button class="btn dark" id="oreal">Hacerlo como el día del examen (64 preguntas, 69 min, −¼)</button><button class="btn" id="orealuz">Solo las que entran en Unizar (${nR})</button></div></div>
    <div class="row" style="margin-top:16px"><button class="btn" id="oqmix">20 preguntas al azar</button><button class="btn" id="oqf" ${fails.length?'':'disabled'}>Mis fallos (${fails.length})</button></div>
-   <p class="small muted">Las preguntas las he escrito a partir del temario y la normativa; no son las del examen oficial. Los exámenes reales están en los enlaces de cada oposición.</p>
+   <p class="small muted">Las preguntas sin la marca «Pregunta real» las he escrito a partir del temario y la normativa, algunas imitando el estilo del examen real del Ayuntamiento.</p>
    <div class="sec"><h2>Por bloques</h2></div><div class="tiles">${tags.map(b=>{const sub=OQS.filter(q=>q.blk===b);const ok=sub.filter(q=>ST.qs[q.id]&&ST.qs[q.id].last===1).length;return `<button class="tile" data-bq="${b}"><span class="t">${esc(OP.blocks[b].t)}</span><span class="n">${sub.length} preguntas · ${ok} bien</span><div class="bar" style="--c:var(--opo)"><i style="width:${ok/sub.length*100}%"></i></div></button>`}).join('')}</div>`;
 }
 function opoNota(){
@@ -1165,7 +1173,12 @@ function opoCheck(k,force){
   const tryN=i=>i>=prox.length?Promise.reject(new Error('sin acceso')):fetch(prox[i](url),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).catch(()=>tryN(i+1));
   return tryN(0).then(html=>{
     const txt=html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');
-    const known=new Set(OP.tracks[k].timeline.map(([d])=>d));(u.base||[]).forEach(d=>known.add(d));
+    if(OP.tracks[k].kw){const kw=OP.tracks[k].kw.toLowerCase();const low=txt.toLowerCase();const hits=[];let p=0;
+      while((p=low.indexOf(kw,p))>=0){hits.push(txt.slice(Math.max(0,p-60),p+90).trim());p+=kw.length}
+      const sig=hits.map(h=>h.replace(/\s+/g,' '));
+      if(!u.base){u.base=sig;u.news=[]}else{const nw=sig.filter(h=>!u.base.includes(h)&&!(u.news||[]).find(n=>n.ctx===h));u.news=(u.news||[]).concat(nw.map(h=>({iso:h,d:'Nueva oferta',ctx:h}))).slice(-8)}
+      u.t=Date.now();u.err=false;save();return true}
+    const known=new Set(OP.tracks[k].timeline.map(([d])=>d));if(OP.tracks[k].exam1)known.add(OP.tracks[k].exam1);(u.base||[]).forEach(d=>known.add(d));
     const last=OP.tracks[k].timeline.map(x=>x[0]).sort().pop();
     const found=[];const re=/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d\d)\b/g;let m;
     while((m=re.exec(txt))){const iso=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;if(iso>last&&!known.has(iso)&&!found.find(f=>f.iso===iso))found.push({iso,d:m[0],ctx:(()=>{let c=txt.slice(m.index+m[0].length,m.index+m[0].length+140);const n=c.search(/\d{1,2}[\/.-]\d{1,2}[\/.-]20\d\d/);if(n>=0)c=c.slice(0,n);c=c.trim();return c||txt.slice(Math.max(0,m.index-80),m.index).trim()})()})}
@@ -1185,6 +1198,8 @@ function bindOpo(tab){
   const g=id=>$(id);
   if(g('#ocgo'))g('#ocgo').onclick=()=>opoRunCards(shuffle(OCARDS.filter(cardDue)).slice(0,20));
   if(g('#ocall'))g('#ocall').onclick=()=>opoRunCards(shuffle(OCARDS).slice(0,25));
+  if(g('#oreal'))g('#oreal').onclick=()=>opoSim('ay',OREAL.slice(0,64),'Examen real Ayuntamiento 17/12/2026');
+  if(g('#orealuz'))g('#orealuz').onclick=()=>opoRunQuiz('Examen real · lo que entra en Unizar',OREAL.filter(q=>OP.blocks[q.blk].uz.length));
   if(g('#oqmix'))g('#oqmix').onclick=()=>opoRunQuiz('20 al azar',shuffle(OQS).slice(0,20));
   if(g('#oqf'))g('#oqf').onclick=()=>opoRunQuiz('Mis fallos',shuffle(OQS.filter(qFailed)));
   const calc=()=>['uz','ay'].forEach(k=>{const el=$('#nt'+k);if(!el)return;const e=OP.tracks[k].exam[0];const a=+($(`[data-n="${k}a"]`).value||0),er=+($(`[data-n="${k}e"]`).value||0);
@@ -1209,21 +1224,22 @@ function opoRunQuiz(title,qs){
     if(ans===null)bindOpts(k=>{ans=k;const g=k===q.a;if(g)ok++;recordQ(q,g);save();draw()});
     else{$('#nx').onclick=()=>{ans=null;i++;draw()};$('#nx').focus();VIEW.key=e=>{if(e.key==='Enter'){ans=null;i++;draw()}}}};draw();
 }
-function opoSim(k){
+function opoSim(k,fixed,ttl){
   const E=OP.tracks[k].exam[0];const pool=OQS.filter(q=>OP.blocks[q.blk][k].length);
   let qs;
-  if(k==='uz'){const gen=shuffle(pool.filter(q=>GENB.includes(q.blk))),esp=shuffle(pool.filter(q=>!GENB.includes(q.blk)));const n=Math.min(E.n,pool.length);const ng=Math.min(gen.length,Math.round(n*.2));qs=gen.slice(0,ng).concat(esp.slice(0,n-ng));}
+  if(fixed)qs=fixed.slice();
+  else if(k==='uz'){const gen=shuffle(pool.filter(q=>GENB.includes(q.blk))),esp=shuffle(pool.filter(q=>!GENB.includes(q.blk)));const n=Math.min(E.n,pool.length);const ng=Math.min(gen.length,Math.round(n*.2));qs=gen.slice(0,ng).concat(esp.slice(0,n-ng));}
   else qs=shuffle(pool).slice(0,E.n);
   const sel=new Array(qs.length).fill(null);let i=0;const t0=Date.now();VIEW={busy:true};
   const lim=E.min*60*qs.length/E.n;
   const fin=()=>{clearInterval(VIEW.tm);VIEW.busy=false;let a=0,e=0;qs.forEach((q,j)=>{if(sel[j]===null)return;const g=sel[j]===q.a;g?a++:e++;recordQ(q,g)});save();
     const v=Math.max(0,(a-e*E.pen)/qs.length*E.max);const b=qs.length-a-e;
-    mount(shell('opo',`<div class="stage"><div class="box result"><p class="bignum">${(Math.round(v*100)/100).toLocaleString('es-ES')}<small style="font-size:.4em"> / ${E.max}</small></p><h2>Simulacro ${esc(OP.tracks[k].short)}</h2><p class="lead" style="margin:10px auto">${a} bien · ${e} mal · ${b} en blanco. ${k==='ay'?(v>=5?'Aprobado. ¡Así se hace!':'Aún no llega al 5: repasa los fallos.'):'Recuerda que en Unizar pasa quien supera la nota de corte del Tribunal.'}</p>
+    mount(shell('opo',`<div class="stage"><div class="box result"><p class="bignum">${(Math.round(v*100)/100).toLocaleString('es-ES')}<small style="font-size:.4em"> / ${E.max}</small></p><h2>${esc(ttl||'Simulacro '+OP.tracks[k].short)}</h2><p class="lead" style="margin:10px auto">${a} bien · ${e} mal · ${b} en blanco. ${k==='ay'?(v>=5?'Aprobado. ¡Así se hace!':'Aún no llega al 5: repasa los fallos.'):'Recuerda que en Unizar pasa quien supera la nota de corte del Tribunal.'}</p>
      <div class="row" style="justify-content:center;margin-top:18px"><button class="btn dark" id="rev">Ver correcciones</button><a class="btn" href="#/opo/tests">Volver</a></div></div><div id="revb"></div></div>`));
     $('#rev').onclick=()=>{$('#revb').innerHTML=qs.map((q,j)=>`<div class="qcard" style="margin-top:14px;border-top:8px solid ${sel[j]===null?'#999':sel[j]===q.a?'#1b8a3a':'#d32f2f'}"><p class="small muted" style="margin:0">${j+1}. ${esc(OP.blocks[q.blk].t)}${sel[j]===null?' · en blanco':''}</p>${qHTML(q,sel[j]===null?q.a:sel[j])}</div>`).join('');document.querySelectorAll('#revb .opt').forEach(o=>o.disabled=true)};};
   const draw=()=>{const q=qs[i];
     mount(shell('opo',`<div class="stage"><div class="progress-top"><button class="btn" id="quit">Abandonar</button><b id="clock">0:00</b><button class="btn dark" id="finish">Entregar</button></div>
-     <div class="qcard" style="border-top:12px solid ${OP.tracks[k].color}"><p class="small muted" style="margin:0 0 6px">Pregunta ${i+1} de ${qs.length} · ${sel.filter(x=>x!==null).length} contestadas</p>${qHTML(q,null,true,sel[i])}
+     <div class="qcard" style="border-top:12px solid ${OP.tracks[k].color}"><p class="small muted" style="margin:0 0 6px">${ttl?esc(ttl)+' · ':''}Pregunta ${i+1} de ${qs.length} · ${sel.filter(x=>x!==null).length} contestadas</p>${qHTML(q,null,true,sel[i])}
      <div class="row" style="margin-top:12px"><button class="btn" id="blank">Dejar en blanco</button></div></div>
      <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn" id="pv" ${i?'':'disabled'}>Anterior</button><button class="btn dark" id="nx2">${i+1<qs.length?'Siguiente':'Entregar'}</button></div></div>`));
     bindOpts(kk=>{sel[i]=kk;draw()});

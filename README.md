@@ -10,7 +10,7 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
 2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `opo.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `opo.js`, `opo_real.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
    Pulsa **Commit changes**.
 3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
 4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
@@ -71,3 +71,4 @@ Sección aparte con su propia contraseña (no es la de la web). Tiene las dos op
 - El progreso de esta sección se queda en el dispositivo: no se envía al grupo.
 - Al entrar en Opos, la app intenta leer las dos webs oficiales (como mucho cada 6 horas) a través de un proxy público y avisa si aparece una fecha nueva en los anuncios. Si la web no se deja leer, lo dice y hay un botón para abrirla.
 - Para actualizar el calendario a mano, edita `timeline` y `next` en `opo.js`.
+- `opo_real.js`: examen real del Ayuntamiento (17/12/2026) con la plantilla provisional, y preguntas nuevas al mismo estilo para Unizar. La oposición del Ayuntamiento está en espera: la app vigila la web de empleo por si salen plazas nuevas de Técnica/o Medio Informática/o.
