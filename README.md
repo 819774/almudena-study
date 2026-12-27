@@ -10,7 +10,7 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
 2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `opo.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
    Pulsa **Commit changes**.
 3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
 4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
@@ -64,3 +64,10 @@ La carpeta `videos/` tiene un vídeo resumen por tema (MP4 de 2-3 min) y su imag
 
 ## Diseño curricular e instruccional
 Asignatura nueva (examen el 22 de diciembre a las 16:00), hecha solo con los apuntes de los temas 1 a 4: `dci.js` (tarjetas, tests, preguntas de desarrollo, esquemas y chuleta). Los capítulos con las chicas de Diseño y de Amalia están en `episodios2.js`.
+
+## Oposiciones (pestaña Opos)
+Sección aparte con su propia contraseña (no es la de la web). Tiene las dos oposiciones por separado: Universidad de Zaragoza OPO-06/2026 (Técnicos Superiores de Informática, A1) y Ayuntamiento de Zaragoza (Técnica/o Medio Informática/o, A2, expediente 1726). Datos en `opo.js`: cómo es cada examen y cuánto resta, calendario oficial, temario completo (88 y 60 temas), enlaces oficiales, plan por bloques comunes, tarjetas, tests, simulacros con la penalización real y calculadora de nota.
+
+- El progreso de esta sección se queda en el dispositivo: no se envía al grupo.
+- Al entrar en Opos, la app intenta leer las dos webs oficiales (como mucho cada 6 horas) a través de un proxy público y avisa si aparece una fecha nueva en los anuncios. Si la web no se deja leer, lo dice y hay un botón para abrirla.
+- Para actualizar el calendario a mano, edita `timeline` y `next` en `opo.js`.
