@@ -178,7 +178,7 @@ function render(){
   const [r,a,b]=route();
   SYNC.setWhere(({hoy:'Inicio',grupo:'Grupo',datos:'Datos',opo:'Estudiando'})[r]||(SUBJ[r]?SUBJ[r].short:r));
   if(r==='hoy') return viewHoy();
-  if(r==='opo') return viewOpo(a||'resumen');
+  if(r==='opo') return viewOpo(a||'dia');
   if(SUBJ[r]) return viewSubject(r,a||'tarjetas');
   if(r==='grupo') return viewGrupo();
   if(r==='datos') return viewDatos();
@@ -277,10 +277,10 @@ function viewHoy(){
   mount(shell('hoy',`
    <section class="hero">
      <div><h1 class="hello">${hi}, ${esc(ST.user.name)}.</h1>
-     <p class="lead">${ne?`El próximo examen es <b>${esc(ne.short)}</b> ${daysLeft(ne.id)===0?'hoy':daysLeft(ne.id)===1?'mañana':'en '+daysLeft(ne.id)+' días'}. Pulsa el botón negro y la app decide por ti qué toca.`:'Exámenes terminados. A descansar.'}</p></div>
+     <p class="lead">${ne?`El próximo examen es <b>${esc(ne.short)}</b> ${daysLeft(ne.id)===0?'hoy':daysLeft(ne.id)===1?'mañana':'en '+daysLeft(ne.id)+' días'}. Pulsa el botón negro y la app decide por ti qué toca.`:(()=>{try{if(opoOpen()&&opoDays('uz')>=0){const d=opoDays('uz');return `Tu próximo examen es la <b>oposición de Unizar</b> ${d===0?'hoy':d===1?'mañana':'en '+d+' días'}. Tu test de hoy está en Opos → Plan de cada día.`}}catch(e){}return 'Exámenes del máster terminados.'})()}</p></div>
      <button class="go" id="go"><span class="mins">unos 15 min</span><b>Estudiar ahora</b><span>Tarjetas que tocan, tus fallos y preguntas nuevas, mezclado.</span></button>
    </section>
-   <div class="tickets">${['sfpg','pce','psi','ama','dci'].map(k=>ticket(SUBJ[k])).join('')}</div>
+   <div class="tickets">${(()=>{try{if(!opoOpen()||!OP)return '';const d=opoDays('uz');if(d===null||d<0)return '';const P=planSt();const t=lday();const td=OPLAN.days.find(x=>x[0]===t);return `<a class="ticket" href="#/opo/dia" style="--c:var(--opo)"><div class="top"><span class="date">sáb 23 ene, 10:30</span><span class="code">OPO</span></div><div class="body"><div class="days">${d}<small>${d===1?'día':'días'}</small></div><div class="name">Oposición Unizar</div><div class="barlbl"><span>${td?(P[t]&&P[t].done?'Test de hoy hecho ✓':'Te toca: '+esc(td[3])):''}</span></div></div></a>`}catch(e){return ''}})()}${['sfpg','pce','psi','ama','dci'].map(k=>ticket(SUBJ[k])).join('')}</div>
    <div class="grid2">
      <div class="box"><h3>Lo pendiente</h3><ul class="list">
        ${due.map(d=>`<li class="row" style="justify-content:space-between"><span><b>${SUBJ[d.k].short}</b> · ${d.n} tarjetas por repasar${d.f?` · ${d.f} fallos`:''}</span><a class="btn" href="#/${d.k}">Abrir</a></li>`).join('')}
@@ -485,7 +485,7 @@ function tabCasos(){
 const TONE={old:'#BDBDBD',cons:'#FFE600',ucd:'#7CC6FF',psoe:'#FF6B6B',pp:'#4D8BFF'};
 function wrapLines(t){return esc(t).replace(/\n/g,'<br>')}
 function diagram(e,s){
-  const d=e.d,c=SUBJ[s].c;
+  const d=e.d,c=(SUBJ[s]||{c:'var(--opo)'}).c;
   if(e.k==='timeline') return `<div class="dg-tl">${d.map(([y,t,x,k])=>`<div class="tl-row"><div class="tl-y">${esc(y)}</div><div class="tl-dot" style="background:${TONE[k]||c}"></div><div class="tl-card" style="border-left-color:${TONE[k]||c}"><b>${esc(t)}</b><span>${esc(x)}</span></div></div>`).join('')}</div>
     <div class="legend"><span><i style="background:${TONE.old}"></i>Antes de 1978</span><span><i style="background:${TONE.ucd}"></i>UCD</span><span><i style="background:${TONE.psoe}"></i>PSOE</span><span><i style="background:${TONE.pp}"></i>PP</span></div>`;
   if(e.k==='steps'||e.k==='cycle') return `<div class="dg-steps ${e.k}">${d.map(([t,x],i)=>`<div class="st"><b>${esc(t)}</b><span>${esc(x)}</span></div>${i<d.length-1?'<div class="arr" aria-hidden="true">→</div>':''}`).join('')}${e.k==='cycle'?'<div class="loop" aria-hidden="true">↺ y vuelta a empezar</div>':''}</div>`;
@@ -1074,18 +1074,20 @@ function viewOpo(tab){
     $('#opw').focus();
     $('#opf').onsubmit=e=>{e.preventDefault();if(fnv(norm($('#opw').value))===OHASH){try{localStorage.setItem(OKEY,OHASH)}catch(e){};render()}else $('#opbad').hidden=false};return;
   }
-  const tabs=[['resumen','Resumen y novedades'],['uz','Unizar A1'],['ay','Ayuntamiento (en espera)'],['plan','Plan de estudio'],['tarjetas','Tarjetas'],['tests','Tests y simulacros'],['nota','Calcular nota']];
-  if(!tabs.find(t=>t[0]===tab))tab='resumen';
+  const tabs=[['dia','Plan de cada día'],['resumen','Resumen y novedades'],['uz','Unizar A1'],['ay','Ayuntamiento (en espera)'],['plan','Bloques'],['esquemas','Esquemas'],['tarjetas','Tarjetas'],['tests','Tests y simulacros'],['nota','Calcular nota']];
+  if(!tabs.find(t=>t[0]===tab))tab='dia';
   let body='';
+  if(tab==='dia')body=opoDia();
+  if(tab==='esquemas')body=opoEsq();
   if(tab==='resumen')body=opoResumen();
   if(tab==='uz'||tab==='ay')body=opoTrack(tab);
   if(tab==='plan')body=opoPlan();
   if(tab==='tarjetas')body=opoCardsTab();
   if(tab==='tests')body=opoTestsTab();
   if(tab==='nota')body=opoNota();
-  mount(shell('opo',`<header class="subhead" style="--c:var(--opo)"><h1>Oposiciones TIC</h1>
+  mount(shell('opo',`<header class="subhead" style="--c:var(--opo)">${(()=>{const d=opoDays('uz');return d===null||d<0?'':`<div class="opcount"><b>${d===0?'¡Hoy!':d}</b><span>${d===0?'es el examen':d===1?'día para Unizar':'días para Unizar'}</span><small>sábado 23 ene · 10:30</small></div>`})()}<h1>Oposiciones TIC</h1>
    <div class="meta"><span class="pill ink">Unizar A1 · OPO-06/2026</span><span class="pill">Ayuntamiento de Zaragoza A2 · en espera</span></div>
-   <p style="margin:12px 0 0;max-width:64ch">Objetivo: Unizar, 23 de enero de 2027. El Ayuntamiento queda en espera y la app vigila si salen plazas nuevas. Su examen real del 17/12 está en Tests para practicar. Con 24 años y la plaza en el bolsillo antes de los 25: a por ello.</p></header>
+   <p style="margin:12px 0 0;max-width:64ch">Objetivo: Unizar, 23 de enero. El Ayuntamiento queda en espera y la app avisa si salen plazas. 24 años y la plaza antes de los 25: a por ello.</p></header>
    <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" data-tab="${k}">${l}</button>`).join('')}</div>
    <div id="tabbody">${body}</div>`));
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(`#/opo/${b.dataset.tab}`));
@@ -1194,6 +1196,9 @@ function bindOpo(tab){
   document.querySelectorAll('[data-date]').forEach(i=>i.onchange=()=>{opoState().dates[i.dataset.date]=i.value;save();render()});
   document.querySelectorAll('[data-bc]').forEach(b=>b.onclick=()=>{const sub=OCARDS.filter(c=>c.blk===b.dataset.bc);const due=sub.filter(cardDue);opoRunCards(shuffle(due.length?due:sub))});
   document.querySelectorAll('[data-bq]').forEach(b=>b.onclick=()=>opoRunQuiz(OP.blocks[b.dataset.bq].t,shuffle(OQS.filter(q=>q.blk===b.dataset.bq))));
+  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>runDay(b.dataset.day));
+  document.querySelectorAll('[data-esq]').forEach(b=>b.onclick=()=>{go('#/opo/esquemas');setTimeout(()=>{const el=document.getElementById('oesq-'+b.dataset.esq);if(el)el.scrollIntoView({behavior:'smooth'})},80)});
+  document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{const el=document.getElementById(b.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth'})});
   document.querySelectorAll('[data-sim]').forEach(b=>b.onclick=()=>opoSim(b.dataset.sim));
   const g=id=>$(id);
   if(g('#ocgo'))g('#ocgo').onclick=()=>opoRunCards(shuffle(OCARDS.filter(cardDue)).slice(0,20));
@@ -1205,26 +1210,26 @@ function bindOpo(tab){
   const calc=()=>['uz','ay'].forEach(k=>{const el=$('#nt'+k);if(!el)return;const e=OP.tracks[k].exam[0];const a=+($(`[data-n="${k}a"]`).value||0),er=+($(`[data-n="${k}e"]`).value||0);
     const v=Math.max(0,(a-er*e.pen)/e.n*e.max);el.textContent=(Math.round(v*100)/100).toLocaleString('es-ES')+' / '+e.max+(a+er>e.n?' (te pasas de preguntas)':'')});
   document.querySelectorAll('[data-n]').forEach(i=>i.oninput=calc);
-  if(tab==='resumen'||tab==='uz'||tab==='ay'){const ks=tab==='resumen'?['uz','ay']:[tab];Promise.all(ks.map(k=>opoCheck(k,false))).then(ch=>{if(!ch.some(Boolean))return;const [r,a]=route();if(r==='opo'&&(a||'resumen')===tab&&!busy()){const y=window.scrollY;render();window.scrollTo(0,y)}})}
+  if(tab==='resumen'||tab==='uz'||tab==='ay'){const ks=tab==='resumen'?['uz','ay']:[tab];Promise.all(ks.map(k=>opoCheck(k,false))).then(ch=>{if(!ch.some(Boolean))return;const [r,a]=route();if(r==='opo'&&(a||'dia')===tab&&!busy()){const y=window.scrollY;render();window.scrollTo(0,y)}})}
 }
-function opoRunCards(list){
-  if(!list.length)return toast('No hay tarjetas aquí');
+function opoRunCards(list,done){
+  if(!list.length){if(done)return done();return toast('No hay tarjetas aquí')}
   let i=0;VIEW={busy:true};const q=list.slice();
-  const draw=()=>{if(i>=q.length){VIEW.busy=false;toast('Tarjetas terminadas');go('#/opo/tarjetas');return}
+  const draw=()=>{if(i>=q.length){VIEW.busy=false;if(done)return done();toast('Tarjetas terminadas');go('#/opo/tarjetas');return}
     const c=q[i];mount(shell('opo',`<div class="stage"><div class="progress-top"><a href="#/opo/tarjetas" class="btn">Salir</a><div style="flex:1"><div class="bar w" style="--c:#000"><i style="width:${i/q.length*100}%"></i></div></div><b>${i+1}/${q.length}</b></div>${cardHTML(c,false)}<div id="gr"></div></div>`));
     bindCard(c,()=>{const st=ST.cards[c.id];if(st&&st.i===0&&q.length<60)q.push(c);i++;draw()})};draw();
 }
-function opoRunQuiz(title,qs){
+function opoRunQuiz(title,qs,onEnd,back){back=back||'#/opo/tests';
   if(!qs.length)return toast('No hay preguntas aquí');
   let i=0,ans=null,ok=0;VIEW={busy:true};
-  const draw=()=>{if(i>=qs.length){VIEW.busy=false;addXP(5);save();mount(shell('opo',`<div class="stage"><div class="box result"><p class="bignum">${ok}/${qs.length}</p><h2>${esc(title)}</h2><div class="row" style="justify-content:center;margin-top:18px"><a class="btn dark" href="#/opo/tests">Volver</a></div></div></div>`));return}
-    const q=qs[i];mount(shell('opo',`<div class="stage"><div class="progress-top"><a href="#/opo/tests" class="btn">Salir</a><div style="flex:1"><div class="bar w" style="--c:#000"><i style="width:${i/qs.length*100}%"></i></div></div><b>${i+1}/${qs.length}</b></div>
+  const draw=()=>{if(i>=qs.length){VIEW.busy=false;addXP(5);if(onEnd)onEnd(ok,qs.length);save();mount(shell('opo',`<div class="stage"><div class="box result"><p class="bignum">${ok}/${qs.length}</p><h2>${esc(title)}</h2>${onEnd?'<p class="lead">Día completado. ¡Mañana más!</p>':''}<div class="row" style="justify-content:center;margin-top:18px"><a class="btn dark" href="${back}">Volver</a></div></div></div>`));return}
+    const q=qs[i];mount(shell('opo',`<div class="stage"><div class="progress-top"><a href="${back}" class="btn">Salir</a><div style="flex:1"><div class="bar w" style="--c:#000"><i style="width:${i/qs.length*100}%"></i></div></div><b>${i+1}/${qs.length}</b></div>
      <div class="qcard" style="border-top:12px solid var(--opo)"><p class="small muted" style="margin:0 0 6px">${esc(OP.blocks[q.blk].t)}</p>${qHTML(q,ans)}</div>
      ${ans!==null?`<div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn dark" id="nx">${i+1<qs.length?'Siguiente':'Ver resultado'}</button></div>`:''}</div>`));
     if(ans===null)bindOpts(k=>{ans=k;const g=k===q.a;if(g)ok++;recordQ(q,g);save();draw()});
     else{$('#nx').onclick=()=>{ans=null;i++;draw()};$('#nx').focus();VIEW.key=e=>{if(e.key==='Enter'){ans=null;i++;draw()}}}};draw();
 }
-function opoSim(k,fixed,ttl){
+function opoSim(k,fixed,ttl,onEnd){
   const E=OP.tracks[k].exam[0];const pool=OQS.filter(q=>OP.blocks[q.blk][k].length);
   let qs;
   if(fixed)qs=fixed.slice();
@@ -1233,9 +1238,9 @@ function opoSim(k,fixed,ttl){
   const sel=new Array(qs.length).fill(null);let i=0;const t0=Date.now();VIEW={busy:true};
   const lim=E.min*60*qs.length/E.n;
   const fin=()=>{clearInterval(VIEW.tm);VIEW.busy=false;let a=0,e=0;qs.forEach((q,j)=>{if(sel[j]===null)return;const g=sel[j]===q.a;g?a++:e++;recordQ(q,g)});save();
-    const v=Math.max(0,(a-e*E.pen)/qs.length*E.max);const b=qs.length-a-e;
+    const v=Math.max(0,(a-e*E.pen)/qs.length*E.max);const b=qs.length-a-e;if(onEnd)onEnd(v,E.max);
     mount(shell('opo',`<div class="stage"><div class="box result"><p class="bignum">${(Math.round(v*100)/100).toLocaleString('es-ES')}<small style="font-size:.4em"> / ${E.max}</small></p><h2>${esc(ttl||'Simulacro '+OP.tracks[k].short)}</h2><p class="lead" style="margin:10px auto">${a} bien · ${e} mal · ${b} en blanco. ${k==='ay'?(v>=5?'Aprobado. ¡Así se hace!':'Aún no llega al 5: repasa los fallos.'):'Recuerda que en Unizar pasa quien supera la nota de corte del Tribunal.'}</p>
-     <div class="row" style="justify-content:center;margin-top:18px"><button class="btn dark" id="rev">Ver correcciones</button><a class="btn" href="#/opo/tests">Volver</a></div></div><div id="revb"></div></div>`));
+     <div class="row" style="justify-content:center;margin-top:18px"><button class="btn dark" id="rev">Ver correcciones</button><a class="btn" href="${onEnd?'#/opo/dia':'#/opo/tests'}">Volver</a></div></div><div id="revb"></div></div>`));
     $('#rev').onclick=()=>{$('#revb').innerHTML=qs.map((q,j)=>`<div class="qcard" style="margin-top:14px;border-top:8px solid ${sel[j]===null?'#999':sel[j]===q.a?'#1b8a3a':'#d32f2f'}"><p class="small muted" style="margin:0">${j+1}. ${esc(OP.blocks[q.blk].t)}${sel[j]===null?' · en blanco':''}</p>${qHTML(q,sel[j]===null?q.a:sel[j])}</div>`).join('');document.querySelectorAll('#revb .opt').forEach(o=>o.disabled=true)};};
   const draw=()=>{const q=qs[i];
     mount(shell('opo',`<div class="stage"><div class="progress-top"><button class="btn" id="quit">Abandonar</button><b id="clock">0:00</b><button class="btn dark" id="finish">Entregar</button></div>
@@ -1244,9 +1249,72 @@ function opoSim(k,fixed,ttl){
      <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn" id="pv" ${i?'':'disabled'}>Anterior</button><button class="btn dark" id="nx2">${i+1<qs.length?'Siguiente':'Entregar'}</button></div></div>`));
     bindOpts(kk=>{sel[i]=kk;draw()});
     $('#blank').onclick=()=>{sel[i]=null;draw()};$('#pv').onclick=()=>{i--;draw()};$('#nx2').onclick=()=>{if(i+1<qs.length){i++;draw()}else fin()};
-    $('#finish').onclick=fin;$('#quit').onclick=()=>{clearInterval(VIEW.tm);VIEW.busy=false;go('#/opo/tests')};tick()};
+    $('#finish').onclick=fin;$('#quit').onclick=()=>{clearInterval(VIEW.tm);VIEW.busy=false;go(onEnd?'#/opo/dia':'#/opo/tests')};tick()};
   const tick=()=>{const el=$('#clock');if(!el)return;const left=Math.max(0,lim-(Date.now()-t0)/1000);el.textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');if(left<=0)fin()};
   VIEW.tm=setInterval(tick,1000);VIEW.cleanup=()=>clearInterval(VIEW.tm);draw();
+}
+
+/* ---- Plan diario y esquemas de oposiciones ---- */
+const OPLAN=window.OPO_PLAN||{days:[]},OESQ=window.OPO_ESQ||[];
+const lday=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const UZQ=()=>OQS.filter(q=>OP.blocks[q.blk].uz.length);
+function planSt(){const o=opoState();o.plan=o.plan||{};return o.plan}
+function qAge(q){const r=ST.qs[q.id];return r?(r.u||r.t||0):-1}
+function pickFocus(qs,n){const un=shuffle(qs.filter(q=>!ST.qs[q.id])),fa=qs.filter(qFailed).sort((a,b)=>qAge(a)-qAge(b)),ok=qs.filter(q=>ST.qs[q.id]&&!qFailed(q)).sort((a,b)=>qAge(a)-qAge(b));
+  const out=[];for(const q of un.concat(fa,ok)){if(out.length>=n)break;if(!out.includes(q))out.push(q)}return out}
+function weakBlocks(n){return Object.keys(OP.blocks).filter(b=>OP.blocks[b].uz.length&&OQS.some(q=>q.blk===b)).map(b=>({b,s:blkScore(b)})).sort((a,b)=>a.s-b.s).slice(0,n).map(x=>x.b)}
+function buildDay(e){
+  const [d,kind,focus]=e;const pool=UZQ();let fb=focus;
+  if(kind==='weak')fb=weakBlocks(3);
+  if(kind==='sim'){const n=d===OPLAN.days[OPLAN.days.length-3][0]?50:40;const gen=shuffle(pool.filter(q=>GENB.includes(q.blk))),esp=shuffle(pool.filter(q=>!GENB.includes(q.blk)));
+    const ng=Math.round(n*.2);const fails=shuffle(pool.filter(qFailed)).slice(0,Math.round(n*.25));const rest=gen.slice(0,ng).concat(esp).filter(q=>!fails.includes(q));
+    return {kind,qs:shuffle(fails.concat(rest.slice(0,n-fails.length))),cards:[],fb:[]}}
+  if(kind==='fin'){const f=pool.filter(qFailed).sort((a,b)=>qAge(a)-qAge(b)).slice(0,15);const extra=pickFocus(pool.filter(q=>!f.includes(q)),15-f.length);return {kind,qs:f.concat(extra),cards:[],fb:[]}}
+  const fbq=pool.filter(q=>fb.includes(q.blk));
+  const rev=pool.filter(q=>!fb.includes(q.blk)&&ST.qs[q.id]);const rv=rev.filter(qFailed).sort((a,b)=>qAge(a)-qAge(b)).concat(rev.filter(q=>!qFailed(q)).sort((a,b)=>qAge(a)-qAge(b))).slice(0,10);
+  let fq=pickFocus(fbq,25-rv.length);
+  if(fq.length+rv.length<22){const more=pickFocus(pool.filter(q=>!fq.includes(q)&&!rv.includes(q)),22-fq.length-rv.length);fq=fq.concat(more)}
+  const cards=OCARDS.filter(c=>fb.includes(c.blk)&&cardDue(c)).slice(0,8);
+  return {kind,qs:fq.concat(shuffle(rv)),cards,fb};
+}
+function opoDia(){
+  const t=lday();const P=planSt();const days=OPLAN.days;const idx=days.findIndex(x=>x[0]===t);
+  const done=days.filter(x=>P[x[0]]&&P[x[0]].done).length;const missed=days.filter(x=>x[0]<t&&!(P[x[0]]&&P[x[0]].done));
+  const cur=idx>=0?days[idx]:null;const ex=opoDays('uz');
+  const kname={n:'Test del día',sim:'Mini simulacro',weak:'Tus puntos flojos',fin:'Repaso suave'};
+  const dl=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'});
+  const desc=e=>{if(e[1]==='sim')return e[0]===days[days.length-3][0]?'50 preguntas cronometradas (45 min), con −⅓ por error, como el examen.':'40 preguntas cronometradas (36 min), con −⅓ por error. Mezcla de todo y de tus fallos.';
+    if(e[1]==='weak')return 'La app elige los 3 bloques donde vas peor ese día: '+weakBlocks(3).map(b=>OP.blocks[b].t).join(', ')+'.';
+    if(e[1]==='fin')return 'Tus fallos más antiguos y un repaso de los esquemas. Nada nuevo.';
+    return 'Tarjetas que tocan y unas 25 preguntas: sobre todo de '+e[2].map(b=>OP.blocks[b].t).join(', ')+', más repaso de días anteriores y de tus fallos.'};
+  let hero='';
+  if(cur){const st=P[cur[0]];hero=`<div class="box opday" style="border-top:12px solid var(--opo)"><p class="small muted" style="margin:0">Hoy · ${dl(cur[0])} · día ${idx+1} de ${days.length}</p><h2 style="margin:4px 0 6px">${esc(cur[3])}</h2>
+    <p style="margin:0 0 12px">${esc(desc(cur))} Unos 25 minutos.</p>
+    ${st&&st.done?`<p class="tip"><b class="k">Hecho</b> ${esc(st.score||'')}. Si te sobra tiempo, repite o haz el día que te falte.</p>`:''}
+    <div class="row"><button class="btn dark big" data-day="${cur[0]}">${st&&st.done?'Repetir':'Empezar el día'}</button>${cur[2].length?OESQ.filter(e=>e.blk.some(b=>cur[2].includes(b))).slice(0,2).map(e=>`<button class="btn" data-esq="${OESQ.indexOf(e)}">Esquema: ${esc(e.t)}</button>`).join(''):''}</div></div>`}
+  else if(t>=OPLAN.exam) hero=`<div class="box"><h2 style="margin-top:0">${t===OPLAN.exam?'¡Hoy es el examen! Mucha suerte, Almudena.':'Examen hecho. Ya solo queda esperar la nota de corte.'}</h2></div>`;
+  else hero=`<div class="box"><h2 style="margin-top:0">El plan empieza el 28 de diciembre.</h2></div>`;
+  return `<div class="grid2" style="align-items:start">${hero}
+   <div class="box"><h3 style="margin-top:0">Cómo funciona</h3><p style="margin:0">Cada día unos 20-30 minutos. Las primeras dos semanas ves todos los bloques de Unizar una vez, con lo nuevo primero. Luego una segunda vuelta, y los últimos días la app te pone tus bloques más flojos. Los domingos, mini simulacro cronometrado. Lo que fallas vuelve en los días siguientes hasta que lo aciertas.</p>
+   <p style="margin:10px 0 0"><b>${done} de ${days.length}</b> días hechos${ex!==null&&ex>=0?` · faltan <b>${ex}</b> días`:''}.</p><div class="bar" style="--c:var(--opo);margin-top:8px"><i style="width:${done/days.length*100}%"></i></div></div></div>
+   ${missed.length?`<p class="tip warn" style="margin-top:16px"><b>Te has saltado ${missed.length} ${missed.length===1?'día':'días'}.</b> No pasa nada: puedes recuperarlos abajo cuando tengas un rato. No hace falta hacerlos todos; lo que más rinde es no saltarse el de hoy.</p>`:''}
+   <div class="sec"><h2>Calendario hasta el 23 de enero</h2></div>
+   <ol class="opcal">${days.map((e,i)=>{const st=P[e[0]];const cls=e[0]===t?'today':st&&st.done?'done':e[0]<t?'miss':'next';
+     return `<li class="${cls}"><span class="dd">${dl(e[0])}</span><span class="tt"><b>${esc(e[3])}</b><small>${kname[e[1]]}${st&&st.done?' · '+esc(st.score||''):''}</small></span>${e[0]<=t?`<button class="btn" data-day="${e[0]}">${st&&st.done?'Repetir':e[0]===t?'Hacer':'Recuperar'}</button>`:''}</li>`}).join('')}
+    <li class="exam"><span class="dd">sáb 23 ene</span><span class="tt"><b>EXAMEN · 10:30 · Aula Magna, Facultad de Ciencias</b><small>Lleva DNI y bolígrafo azul o negro. Llega con tiempo.</small></span></li></ol>`;
+}
+function runDay(d){
+  const e=OPLAN.days.find(x=>x[0]===d);if(!e)return;const S=buildDay(e);const P=planSt();
+  const fin=score=>{P[d]={done:true,score,at:Date.now()};save()};
+  if(e[1]==='sim'){const n=S.qs.length;return opoSim('uz',S.qs,e[3],(v,max)=>fin(`${(Math.round(v*100)/100).toLocaleString('es-ES')} / ${max}`))}
+  const quiz=()=>opoRunQuiz(e[3],S.qs,(ok,n)=>fin(`${ok}/${n} bien`),'#/opo/dia');
+  if(S.cards.length)opoRunCards(S.cards,quiz);else quiz();
+}
+function opoEsq(){
+  const groups=[...new Set(OESQ.map(e=>e.g))];
+  return `<p class="lead" style="margin:0 0 14px">Lo más preguntado de cada bloque, en esquema. Míralo antes del test del día.</p>
+   <div class="chips esq-index" style="margin-bottom:20px">${groups.map(g=>`<button class="chip" data-jump="og-${groups.indexOf(g)}">${esc(g)}</button>`).join('')}</div>
+   ${groups.map((g,gi)=>`<div class="sec" id="og-${gi}"><h2>${esc(g)}</h2></div><div class="stack">${OESQ.map((e,i)=>e.g!==g?'':`<section class="box esq" id="oesq-${i}"><h3>${esc(e.t)}</h3>${diagram(e,'opo')}<p class="xp">${esc(e.x)}</p>${e.tr?`<p class="tip"><b class="k">Truco</b> ${esc(e.tr)}</p>`:''}<div class="row"><button class="btn" data-bq="${e.blk[0]}">Test de este bloque</button></div></section>`).join('')}</div>`).join('')}`;
 }
 
 /* ---- Contraseña de acceso ---- */
@@ -1268,5 +1336,5 @@ function renderLock(err){
   $('#lf').onsubmit=e=>{e.preventDefault();if(fnv(norm(i.value))===PASS_H){try{localStorage.setItem(LOCK,PASS_H)}catch(e){};boot()}else renderLock(true)};
 }
 if(unlocked()) boot(); else renderLock();
-window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS,caseEps:()=>caseEps(),amaEps:()=>amaEps(),dciEps:()=>dciEps(),chapList};
+window.ALM={ST:()=>ST,SUBJ,TESTS,CARDS,caseEps:()=>caseEps(),amaEps:()=>amaEps(),dciEps:()=>dciEps(),chapList,runDay:d=>runDay(d),buildDay:d=>buildDay(OPLAN.days.find(x=>x[0]===d))};
 })();
