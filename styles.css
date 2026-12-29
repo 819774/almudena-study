@@ -534,3 +534,11 @@ details.ans[open] summary::before{content:"− "}
 .opcal li.miss{background:#fff1f0}.opcal li.next{opacity:.8}
 .opcal li.exam{background:var(--opo);color:#fff}.opcal li.exam small{color:#fff}
 @media (max-width:640px){.opcal li{flex-wrap:wrap;gap:6px 10px}.opcal .dd{min-width:0}}
+
+.lecc .lp{border-top:2px dashed var(--ink);padding-top:12px;margin-top:12px}.lecc .lp h3{margin:0 0 6px}.lecc .lp p{margin:0 0 8px;max-width:72ch}
+.lecc .ej{background:#eef1ff;border-left:6px solid var(--opo);padding:8px 12px;border-radius:8px}.lecc .ej b{margin-right:6px}
+.lecc .lbox{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:10px 14px}.lecc .lbox h3{margin:0 0 6px}.lecc .lbox ul{margin:0;padding-left:18px}
+.lecc .warnb{background:#fff1f0}
+.dsteps{margin:6px 0 0;padding-left:22px;display:grid;gap:12px}.dsteps li::marker{font-weight:800}
+.fc .xpl.ej{background:#eef1ff}
+.lecc p,.lecc li{overflow-wrap:anywhere}.fc .xpl p{overflow-wrap:anywhere}

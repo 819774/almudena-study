@@ -348,7 +348,7 @@ function cardHTML(c,flipped){
   const s=SUBJ[c.s]||{c:'var(--opo)'};const col=c.part==='joel'?'var(--joel)':c.part==='ariana'?'var(--ariana)':s.c;
   return `<div class="fc ${flipped?'flip':''}" id="fc" role="button" tabindex="0" aria-label="Tarjeta. Pulsa para darle la vuelta" style="--c:${col}">
     <div class="fc-inner"><div class="face front"><span class="tag">${esc(c.tag)}</span><div class="q">${esc(c.f)}</div><span class="hint">Piensa la respuesta y toca para ver</span></div>
-    <div class="face back"><span class="tag">${esc(c.tag)}</span><div class="a">${esc(c.b).replace(/\n/g,'<br>')}</div>${c.x?`<div class="xpl"><b>Explicado fácil</b><p>${fmtX(c.x)}</p></div>`:''}</div></div></div>`;
+    <div class="face back"><span class="tag">${esc(c.tag)}</span><div class="a">${esc(c.b).replace(/\n/g,'<br>')}</div>${c.x?`<div class="xpl"><b>Explicado fácil</b><p>${fmtX(c.x)}</p></div>`:''}${c.ej?`<div class="xpl ej"><b>Ejemplo</b><p>${esc(c.ej)}</p></div>`:''}</div></div></div>`;
 }
 function bindCard(c,next){
   const fc=$('#fc');let flipped=false;
@@ -1048,7 +1048,8 @@ if(params.get('sala')){ST.room=params.get('sala').replace(/[^a-zA-Z0-9_-]/g,'')|
 const OKEY='almstudy:opo',OHASH='1xb6u6q';
 const opoOpen=()=>{try{return localStorage.getItem(OKEY)===OHASH}catch(e){return false}};
 const OP=window.OPO||null;
-const OCARDS=OP?OP.cards.map((c,i)=>({id:'opo:c'+i,s:'opo',blk:c[0],tag:OP.blocks[c[0]].t,f:c[1],b:c[2],x:c[3]&&c[3]!=='—'?'Truco: '+c[3]:''})):[];
+const OCX=window.OPO_CARDX||[];
+const OCARDS=OP?OP.cards.map((c,i)=>{const X=OCX[i]||[];return {id:'opo:c'+i,s:'opo',blk:c[0],tag:OP.blocks[c[0]].t,f:c[1],b:c[2],x:(X[0]||'')+(c[3]&&c[3]!=='—'?(X[0]?'\n':'')+'Truco: '+c[3]:''),ej:X[1]||''}}):[];
 const OQS=OP?OP.qs.map((q,i)=>({id:'opo:q'+i,s:'opo',blk:q[0],q:q[1],o:q[2],a:q[3],e:q[4]&&q[4]!=='—'?q[4]:''})):[];
 const OR=window.OPO_REAL||{qs:[],style:[]};
 const OREAL=OR.qs.map((q,i)=>({id:'opo:r'+i,s:'opo',blk:q[0],q:q[1],o:q[2],a:q[3],e:q[4],note:q[5]||'',real:true,n:i<64?String(i+1):'R'+(i-63)}));
@@ -1074,10 +1075,11 @@ function viewOpo(tab){
     $('#opw').focus();
     $('#opf').onsubmit=e=>{e.preventDefault();if(fnv(norm($('#opw').value))===OHASH){try{localStorage.setItem(OKEY,OHASH)}catch(e){};render()}else $('#opbad').hidden=false};return;
   }
-  const tabs=[['dia','Plan de cada día'],['resumen','Resumen y novedades'],['uz','Unizar A1'],['ay','Ayuntamiento (en espera)'],['plan','Bloques'],['esquemas','Esquemas'],['tarjetas','Tarjetas'],['tests','Tests y simulacros'],['nota','Calcular nota']];
+  const tabs=[['dia','Plan de cada día'],['clases','Clases para tontos'],['resumen','Resumen y novedades'],['uz','Unizar A1'],['ay','Ayuntamiento (en espera)'],['plan','Bloques'],['esquemas','Esquemas'],['tarjetas','Tarjetas'],['tests','Tests y simulacros'],['nota','Calcular nota']];
   if(!tabs.find(t=>t[0]===tab))tab='dia';
   let body='';
   if(tab==='dia')body=opoDia();
+  if(tab==='clases')body=opoClases();
   if(tab==='esquemas')body=opoEsq();
   if(tab==='resumen')body=opoResumen();
   if(tab==='uz'||tab==='ay')body=opoTrack(tab);
@@ -1197,6 +1199,10 @@ function bindOpo(tab){
   document.querySelectorAll('[data-bc]').forEach(b=>b.onclick=()=>{const sub=OCARDS.filter(c=>c.blk===b.dataset.bc);const due=sub.filter(cardDue);opoRunCards(shuffle(due.length?due:sub))});
   document.querySelectorAll('[data-bq]').forEach(b=>b.onclick=()=>opoRunQuiz(OP.blocks[b.dataset.bq].t,shuffle(OQS.filter(q=>q.blk===b.dataset.bq))));
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>runDay(b.dataset.day));
+  document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{const eps=leccEps();runEpisode('opo',eps.find(e=>e.n==='l-'+b.dataset.lv),eps,'clases')});
+  document.querySelectorAll('[data-lr]').forEach(b=>b.onclick=()=>opoRead([b.dataset.lr],0,'#/opo/clases'));
+  document.querySelectorAll('[data-dlv]').forEach(b=>b.onclick=()=>{const bs=b.dataset.dlv.split(',');const eps=bs.map(x=>leccEps().find(e=>e.n==='l-'+x)).filter(Boolean);if(eps.length)runEpisode('opo',eps[0],eps,'dia')});
+  document.querySelectorAll('[data-dlr]').forEach(b=>b.onclick=()=>opoRead(b.dataset.dlr.split(',').filter(x=>OLECC[x]),0,'#/opo/dia'));
   document.querySelectorAll('[data-esq]').forEach(b=>b.onclick=()=>{go('#/opo/esquemas');setTimeout(()=>{const el=document.getElementById('oesq-'+b.dataset.esq);if(el)el.scrollIntoView({behavior:'smooth'})},80)});
   document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{const el=document.getElementById(b.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth'})});
   document.querySelectorAll('[data-sim]').forEach(b=>b.onclick=()=>opoSim(b.dataset.sim));
@@ -1254,6 +1260,47 @@ function opoSim(k,fixed,ttl,onEnd){
   VIEW.tm=setInterval(tick,1000);VIEW.cleanup=()=>clearInterval(VIEW.tm);draw();
 }
 
+/* ---- Clases para tontos (texto y vídeo) ---- */
+const OLECC=window.OPO_LECC||{};
+function leccEp(b,k){
+  const L=OLECC[b];if(!L)return null;const out=[];const rot=['alm','mar','raq','bel','pau'];let r=k||0;const nx=()=>rot[r++%rot.length];
+  const hooks=[['pau','¡Hola! Clase exprés, sin rollos. Hoy toca '+L.t.toLowerCase()+'.'],['bel','Calentamos y al lío: '+L.t.toLowerCase()+'.'],['alm','Esto lo explico yo, que es lo mío: '+L.t.toLowerCase()+'.']];
+  const h=hooks[(k||0)%hooks.length];out.push([h[0],h[1],{k:'title',t:'Clase para la oposición',s:L.t}]);
+  out.push(['mar','La idea en una frase: '+L.idea,{k:'note',h:'La idea',text:L.idea}]);
+  L.parts.forEach(p=>{const w=nx();const cs=chunks(p.t,170);
+    cs.forEach((c,j)=>out.push([j?nx():w,(j===0?p.h+'. ':'')+c,j===0?(p.b?(p.b.k==='vs'?{k:'vs',a:p.b.a,b:p.b.b}:{k:p.b.k,d:p.b.d}):{k:'note',h:p.h,text:p.t}):null]));
+    if(p.ej)out.push(['bel','Ejemplo: '+p.ej,{k:'note',h:'Ejemplo',text:p.ej}]);});
+  out.push(['mar','Esto es lo que cae en el examen.',{k:'list',d:L.ex.map((e,i)=>[String(i+1),e])}]);
+  out.push(['mar',L.ex.join('. ')+'.']);
+  if(L.trampa&&L.trampa.length){out.push(['pau','Y ojo, trampas típicas.',{k:'note',h:'Trampas',text:L.trampa.join(' · ')}]);L.trampa.forEach(t=>out.push(['pau',t]))}
+  if(L.truco)out.push(['raq','Truco para recordarlo: '+L.truco,{k:'tip',text:L.truco}]);
+  (L.q||[]).forEach((q,j)=>out.push(['quiz',q[0],q[1],q[2],['alm','bel','pau'][j%3],q[3]]));
+  out.push([['bel','pau','alm'][(k||0)%3],'¡Clase hecha! Ahora tarjetas y test, que es donde se queda.']);
+  return {n:'l-'+b,lab:'Clase',t:L.t,sub:OP.blocks[b].t,lines:out};
+}
+let LECC_EPS=null;
+function leccEps(){if(!LECC_EPS)LECC_EPS=Object.keys(OLECC).map((b,k)=>leccEp(b,k));return LECC_EPS}
+function leccHTML(b){const L=OLECC[b];if(!L)return '';
+  return `<section class="box lecc" style="border-top:12px solid var(--opo)"><p class="small muted" style="margin:0">${esc(OP.blocks[b].t)}</p><h2 style="margin:4px 0 10px">${esc(L.t)}</h2>
+   <p class="tip"><b class="k">La idea</b> ${esc(L.idea)}</p>
+   ${L.parts.map(p=>`<div class="lp"><h3>${esc(p.h)}</h3><p>${esc(p.t)}</p>${p.b?`<div class="eb-dg">${p.b.k==='vs'?`<div class="eb-vs"><div><h3>${esc(p.b.a[0])}</h3><p>${esc(p.b.a[1])}</p></div><span class="eb-x">vs</span><div class="dark"><h3>${esc(p.b.b[0])}</h3><p>${esc(p.b.b[1])}</p></div></div>`:diagram({k:p.b.k,d:p.b.d},'opo')}</div>`:''}${p.ej?`<p class="ej"><b>Ejemplo</b> ${esc(p.ej)}</p>`:''}</div>`).join('')}
+   <div class="grid2" style="margin-top:14px"><div class="lbox"><h3>Lo que cae</h3><ul>${L.ex.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div><div class="lbox warnb"><h3>Trampas</h3><ul>${(L.trampa||[]).map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div></div>
+   ${L.truco?`<p class="tip" style="margin-top:12px"><b class="k">Truco</b> ${esc(L.truco)}</p>`:''}</section>`}
+function opoRead(list,i,back){
+  VIEW={busy:false};const b=list[i];
+  mount(shell('opo',`<div class="stage" style="max-width:860px"><div class="progress-top"><a class="btn" href="${back}">Volver</a><b>${list.length>1?`Clase ${i+1} de ${list.length}`:'Clase'}</b><button class="btn y" id="rdv">▶ Verla en vídeo</button></div>
+   ${leccHTML(b)}<div class="row" style="margin-top:16px;justify-content:space-between">${i>0?'<button class="btn" id="rdp">Anterior</button>':'<span></span>'}${i+1<list.length?'<button class="btn dark" id="rdn">Siguiente clase</button>':`<a class="btn dark" href="${back}">Hecho</a>`}</div></div>`));
+  window.scrollTo(0,0);
+  if($('#rdp'))$('#rdp').onclick=()=>opoRead(list,i-1,back);if($('#rdn'))$('#rdn').onclick=()=>opoRead(list,i+1,back);
+  $('#rdv').onclick=()=>{const eps=list.map(x=>leccEps().find(e=>e.n==='l-'+x));runEpisode('opo',eps[i],eps,back.split('/').pop())};
+}
+function opoClases(){
+  const groups=[['Normativa general',['ce','proc','l40','empleo','igual','uzesp']],['Normativa TIC',['ens','eni','rgpd','lcsp','libre']],['Administración electrónica',['eadm','crypto']],['Gestión',['gest']],['Sistemas',['cpd','virt','so','ha']],['Redes y servicios',['redes','serv']],['Seguridad e identidad',['seg','idm']],['Desarrollo, web y datos',['dev','web','datos','ia']]];
+  return `<section class="epi-hero" style="margin-bottom:18px"><div class="epi-hero-cast">${CASTK.map(k=>`<figure class="cm mini">${avatar(k)}<figcaption>${esc(EPIS.cast[k].name)}</figcaption></figure>`).join('')}</div>
+   <div><h2 style="margin:0 0 6px">Clases para tontos</h2><p style="margin:0">Una clase por bloque, explicada fácil y con ejemplos. Puedes verla en vídeo con las chicas (con voz) o leerla. Cada una acaba con preguntas rápidas. Unos 4-6 minutos.</p></div></section>
+   ${groups.map(([g,bs])=>`<div class="sec"><h2>${esc(g)}</h2></div><div class="tiles">${bs.filter(b=>OLECC[b]).map(b=>`<div class="tile" style="cursor:default"><span class="t">${esc(OLECC[b].t)}</span><span class="n">${esc(OLECC[b].idea)}</span><div class="row"><button class="btn dark" data-lv="${b}">▶ Vídeo</button><button class="btn" data-lr="${b}">Leer</button></div></div>`).join('')}</div>`).join('')}`;
+}
+
 /* ---- Plan diario y esquemas de oposiciones ---- */
 const OPLAN=window.OPO_PLAN||{days:[]},OESQ=window.OPO_ESQ||[];
 const lday=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -1286,16 +1333,17 @@ function opoDia(){
   const desc=e=>{if(e[1]==='sim')return e[0]===days[days.length-3][0]?'50 preguntas cronometradas (45 min), con −⅓ por error, como el examen.':'40 preguntas cronometradas (36 min), con −⅓ por error. Mezcla de todo y de tus fallos.';
     if(e[1]==='weak')return 'La app elige los 3 bloques donde vas peor ese día: '+weakBlocks(3).map(b=>OP.blocks[b].t).join(', ')+'.';
     if(e[1]==='fin')return 'Tus fallos más antiguos y un repaso de los esquemas. Nada nuevo.';
-    return 'Tarjetas que tocan y unas 25 preguntas: sobre todo de '+e[2].map(b=>OP.blocks[b].t).join(', ')+', más repaso de días anteriores y de tus fallos.'};
+    return 'Primero la clase del día y luego tarjetas y unas 25 preguntas, sobre todo de '+e[2].map(b=>OP.blocks[b].t).join(', ')+', más repaso de tus fallos.'};
   let hero='';
   if(cur){const st=P[cur[0]];hero=`<div class="box opday" style="border-top:12px solid var(--opo)"><p class="small muted" style="margin:0">Hoy · ${dl(cur[0])} · día ${idx+1} de ${days.length}</p><h2 style="margin:4px 0 6px">${esc(cur[3])}</h2>
     <p style="margin:0 0 12px">${esc(desc(cur))} Unos 25 minutos.</p>
     ${st&&st.done?`<p class="tip"><b class="k">Hecho</b> ${esc(st.score||'')}. Si te sobra tiempo, repite o haz el día que te falte.</p>`:''}
-    <div class="row"><button class="btn dark big" data-day="${cur[0]}">${st&&st.done?'Repetir':'Empezar el día'}</button>${cur[2].length?OESQ.filter(e=>e.blk.some(b=>cur[2].includes(b))).slice(0,2).map(e=>`<button class="btn" data-esq="${OESQ.indexOf(e)}">Esquema: ${esc(e.t)}</button>`).join(''):''}</div></div>`}
+    ${(()=>{const lb=(cur[1]==='weak'?weakBlocks(3):cur[2]).filter(b=>OLECC[b]);return lb.length?`<ol class="dsteps"><li><b>Aprende</b> (unos 10 min): ${lb.map(b=>esc(OLECC[b].t)).join(' · ')}<div class="row" style="margin-top:8px"><button class="btn y" data-dlv="${lb.join(',')}">▶ Ver la clase en vídeo</button><button class="btn" data-dlr="${lb.join(',')}">Leerla</button></div></li><li><b>Practica</b> (unos 15 min): tarjetas y test.<div class="row" style="margin-top:8px"><button class="btn dark" data-day="${cur[0]}">${st&&st.done?'Repetir el test':'Empezar tarjetas y test'}</button></div></li></ol>`:`<div class="row"><button class="btn dark big" data-day="${cur[0]}">${st&&st.done?'Repetir':'Empezar'}</button></div>`})()}
+    ${cur[2].length?`<div class="row" style="margin-top:10px">${OESQ.filter(e=>e.blk.some(b=>cur[2].includes(b))).slice(0,2).map(e=>`<button class="btn" data-esq="${OESQ.indexOf(e)}">Esquema: ${esc(e.t)}</button>`).join('')}</div>`:''}</div>`}
   else if(t>=OPLAN.exam) hero=`<div class="box"><h2 style="margin-top:0">${t===OPLAN.exam?'¡Hoy es el examen! Mucha suerte, Almudena.':'Examen hecho. Ya solo queda esperar la nota de corte.'}</h2></div>`;
   else hero=`<div class="box"><h2 style="margin-top:0">El plan empieza el 28 de diciembre.</h2></div>`;
   return `<div class="grid2" style="align-items:start">${hero}
-   <div class="box"><h3 style="margin-top:0">Cómo funciona</h3><p style="margin:0">Cada día unos 20-30 minutos. Las primeras dos semanas ves todos los bloques de Unizar una vez, con lo nuevo primero. Luego una segunda vuelta, y los últimos días la app te pone tus bloques más flojos. Los domingos, mini simulacro cronometrado. Lo que fallas vuelve en los días siguientes hasta que lo aciertas.</p>
+   <div class="box"><h3 style="margin-top:0">Cómo funciona</h3><p style="margin:0">Cada día unos 25 minutos: primero la clase (en vídeo o leída) y luego tarjetas y test. Todo lo que necesitas está en la app. Las primeras dos semanas ves todos los bloques de Unizar una vez, con lo nuevo primero. Luego una segunda vuelta, y los últimos días la app te pone tus bloques más flojos. Los domingos, mini simulacro cronometrado. Lo que fallas vuelve en los días siguientes hasta que lo aciertas.</p>
    <p style="margin:10px 0 0"><b>${done} de ${days.length}</b> días hechos${ex!==null&&ex>=0?` · faltan <b>${ex}</b> días`:''}.</p><div class="bar" style="--c:var(--opo);margin-top:8px"><i style="width:${done/days.length*100}%"></i></div></div></div>
    ${missed.length?`<p class="tip warn" style="margin-top:16px"><b>Te has saltado ${missed.length} ${missed.length===1?'día':'días'}.</b> No pasa nada: puedes recuperarlos abajo cuando tengas un rato. No hace falta hacerlos todos; lo que más rinde es no saltarse el de hoy.</p>`:''}
    <div class="sec"><h2>Calendario hasta el 23 de enero</h2></div>

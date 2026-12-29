@@ -10,7 +10,7 @@ App para preparar los exámenes del Máster de Profesorado (Unizar):
 
 1. Entra en github.com y crea un repositorio nuevo y público, por ejemplo `almudena-study`.
 2. Pulsa **Add file → Upload files** y arrastra todos los archivos de esta carpeta
-   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `opo.js`, `opo_real.js`, `opo_plan.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
+   (`index.html`, `styles.css`, `app.js`, `sync.js`, `data.js`, `content.js`, `explain.js`, `extra_tests.js`, `pce_bank.js`, `esquemas.js`, `jr.js`, `ama.js`, `episodios.js`, `episodios2.js`, `dci.js`, `opo.js`, `opo_real.js`, `opo_plan.js`, `opo_lecc.js`, `.nojekyll` y la carpeta `videos/` entera, `README.md`).
    Pulsa **Commit changes**.
 3. Ve a **Settings → Pages**. En *Source* elige **Deploy from a branch**, rama `main`, carpeta `/ (root)` y pulsa **Save**.
 4. En uno o dos minutos la app estará en `https://TU-USUARIO.github.io/almudena-study/`.
@@ -73,3 +73,4 @@ Sección aparte con su propia contraseña (no es la de la web). Tiene las dos op
 - Para actualizar el calendario a mano, edita `timeline` y `next` en `opo.js`.
 - `opo_real.js`: examen real del Ayuntamiento (17/12/2026) con la plantilla provisional, y preguntas nuevas al mismo estilo para Unizar. La oposición del Ayuntamiento está en espera: la app vigila la web de empleo por si salen plazas nuevas de Técnica/o Medio Informática/o.
 - `opo_plan.js`: esquemas de la oposición y plan de cada día hasta el examen de Unizar (23/01/2027).
+- `opo_lecc.js`: clases para tontos (una por bloque, en texto y como vídeo con voz) y tarjetas explicadas con ejemplos.
